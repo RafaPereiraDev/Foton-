@@ -367,7 +367,7 @@ const G3D=(()=>{
   const pm=new T.PMREMGenerator(R),es=new T.Scene();
   es.add(new T.Mesh(new T.BoxGeometry(10,10,10),new T.MeshBasicMaterial({color:0x5d636c,side:T.BackSide})));
   const lp=(c,x,y,z,w,h)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
-  lp(0xffffff,0,4.6,0,7,3);lp(0xcfe0ff,-4.6,1.2,-1.5,3,4);lp(0xffe4c4,4.6,1.6,1.5,3,3);lp(0x9aa3ad,0,1,4.6,5,2);
+  lp(0xa8a8a8,0,4.6,0,7,3);lp(0xcfe0ff,-4.6,1.2,-1.5,3,4);lp(0xffe4c4,4.6,1.6,1.5,3,3);lp(0x9aa3ad,0,1,4.6,5,2);
   const fl0=new T.Mesh(new T.PlaneGeometry(10,10),new T.MeshBasicMaterial({color:0x2b2620,side:T.DoubleSide}));fl0.rotation.x=-Math.PI/2;fl0.position.y=-4.9;es.add(fl0);
   sc.environment=pm.fromScene(es,.03).texture;
   sc.add(new T.HemisphereLight(0xe4ecff,0x3b3129,.55));
@@ -384,7 +384,7 @@ const G3D=(()=>{
   const hB=tex(x=>{for(let i=0;i<14000;i++){const v=105+Math.random()*46|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*256,Math.random()*256,1.2,1.2)}},2);
   const pB=tex(x=>{for(let i=0;i<4000;i++){const v=110+Math.random()*36|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*256,Math.random()*256,3,3)}},3);
   const M=(o)=>{const m=new T.MeshStandardMaterial(o);m.color.convertSRGBToLinear();m.envMapIntensity=o.env||.55;return m};
-  const mSlide=M({color:0x2a2e34,metalness:.75,roughness:.4,env:.5});
+  const mSlide=M({color:0x2a2e34,metalness:.72,roughness:.47,env:.32});
   const mSlide2=M({color:0x40454d,metalness:.85,roughness:.26,env:.8});
   const mDark=M({color:0x0e0f11,metalness:.4,roughness:.55});
   const mPoly=M({color:0x1c1d1f,metalness:.05,roughness:.68});
@@ -395,24 +395,24 @@ const G3D=(()=>{
   const mStrap=M({color:0x23251f,roughness:.8,metalness:0,bumpMap:hB,bumpScale:.012});
   const mSleeve=M({color:0x2a2c30,roughness:.97,metalness:0,bumpMap:hB,bumpScale:.008});
 
-  const rig=new T.Group();sc.add(rig);const gun=new T.Group();rig.add(gun);
+  const rig=new T.Group();sc.add(rig);const gun=new T.Group();rig.add(gun);let cur=gun;
   const slide=new T.Group();gun.add(slide);
-  const box=(w,h,d,m,x,y,z,p,rx)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;(p||gun).add(o);return o};
+  const box=(w,h,d,m,x,y,z,p,rx)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;(p||cur).add(o);return o};
   function rboxG(w,h,d,r,seg){const g=new T.BoxGeometry(w,h,d,seg||6,seg||6,seg||6),p=g.attributes.position,v=new T.Vector3(),c=new T.Vector3(),hw=w/2-r,hh=h/2-r,hd=d/2-r;
     for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);c.set(Math.max(-hw,Math.min(hw,v.x)),Math.max(-hh,Math.min(hh,v.y)),Math.max(-hd,Math.min(hd,v.z)));
       v.sub(c);if(v.lengthSq()>0)v.normalize().multiplyScalar(r);p.setXYZ(i,c.x+v.x,c.y+v.y,c.z+v.z)}
     g.computeVertexNormals();return g}
-  const rbox=(w,h,d,r,m,x,y,z,p,rx,ry,rz)=>{const o=new T.Mesh(rboxG(w,h,d,r),m);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||gun).add(o);return o};
+  const rbox=(w,h,d,r,m,x,y,z,p,rx,ry,rz)=>{const o=new T.Mesh(rboxG(w,h,d,r),m);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||cur).add(o);return o};
   function limb(a,b,r,m,p,r2){const d=b.clone().sub(a),L=d.length(),g=new T.Group();r2=r2||r;
     g.add(new T.Mesh(new T.CylinderGeometry(r2,r,L,20,1,true),m));
     const s1=new T.Mesh(new T.SphereGeometry(r2,20,14),m);s1.position.y=L/2;g.add(s1);
     const s2=new T.Mesh(new T.SphereGeometry(r,20,14),m);s2.position.y=-L/2;g.add(s2);
-    g.position.copy(a).add(b).multiplyScalar(.5);g.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());(p||gun).add(g);return g}
+    g.position.copy(a).add(b).multiplyScalar(.5);g.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());(p||cur).add(g);return g}
   function finger(pts,r0,r1,m,pad){for(let i=0;i<pts.length-1;i++){const k=i/(pts.length-1),k2=(i+1)/(pts.length-1);
-    limb(pts[i],pts[i+1],r0+(r1-r0)*k,m,gun,r0+(r1-r0)*k2)}
+    limb(pts[i],pts[i+1],r0+(r1-r0)*k,m,cur,r0+(r1-r0)*k2)}
     if(pad){const a=pts[0],b=pts[1],mid=a.clone().lerp(b,.5),d=b.clone().sub(a).normalize();
-      const o=new T.Mesh(rboxG(.007,.006,a.distanceTo(b)*.75,.0025),mPad);o.position.copy(mid).add(pad);o.quaternion.setFromUnitVectors(V(0,0,1),d);gun.add(o)}}
-  function blob(x,y,z,sx,sy,sz,m,p,rx,ry,rz){const o=new T.Mesh(new T.SphereGeometry(1,32,22),m);o.scale.set(sx,sy,sz);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||gun).add(o);return o}
+      const o=new T.Mesh(rboxG(.007,.006,a.distanceTo(b)*.75,.0025),mPad);o.position.copy(mid).add(pad);o.quaternion.setFromUnitVectors(V(0,0,1),d);cur.add(o)}}
+  function blob(x,y,z,sx,sy,sz,m,p,rx,ry,rz){const o=new T.Mesh(new T.SphereGeometry(1,32,22),m);o.scale.set(sx,sy,sz);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||cur).add(o);return o}
   function rrect(w,h,r,cy){const s=new T.Shape(),x=-w/2,y=-h/2+(cy||0);
     s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
     s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
@@ -479,7 +479,7 @@ const G3D=(()=>{
 
   /* mãos com luva tática */
   const mSeam=M({color:0x15160f,roughness:.9});
-  function seam(p,d,r){const t=new T.Mesh(new T.TorusGeometry(r*1.01,.00065,6,24),mSeam);t.position.copy(p);t.quaternion.setFromUnitVectors(V(0,0,1),d);gun.add(t)}
+  function seam(p,d,r){const t=new T.Mesh(new T.TorusGeometry(r*1.01,.00065,6,24),mSeam);t.position.copy(p);t.quaternion.setFromUnitVectors(V(0,0,1),d);cur.add(t)}
   function digit(pts,r0,r1,pad){finger(pts,r0,r1,mGlove,pad);
     for(let i=1;i<pts.length-1;i++){const k=i/(pts.length-1);seam(pts[i],pts[i+1].clone().sub(pts[i-1]).normalize(),r0+(r1-r0)*k)}}
   // mão forte (direita): ossos da mão sob a luva, nós com reforço, polegar e indicador no gatilho
@@ -491,30 +491,37 @@ const G3D=(()=>{
   blob(.004,-.033,.007,.013,.011,.016,mGlove,gun,-.2,.2,0);
   digit([V(-.011,-.033,-.001),V(-.0155,-.028,-.03),V(-.0175,-.0255,-.05),V(-.018,-.025,-.061)],.0088,.0072,V(-.0055,.0035,0));
   digit([V(.019,-.034,-.026),V(.012,-.036,-.049),V(.005,-.038,-.061),V(.0008,-.041,-.067)],.0078,.0066);
+  const sup=new T.Group();gun.add(sup);cur=sup;
   // mão de apoio (esquerda): palma fina, polegar por baixo, quatro dedos separados envolvendo
   const wL=V(-.036,-.102,.03);
-  blob(-.03,-.074,-.008,.012,.033,.024,mGlove,gun,-.33,-.15,0);
+  blob(-.03,-.074,-.008,.012,.033,.024,mGlove,sup,-.33,-.15,0);
   digit([V(-.031,-.047,.006),V(-.0285,-.041,-.028),V(-.0255,-.037,-.052),V(-.024,-.0355,-.066)],.0094,.0076,V(-.0065,.003,0));
   for(let i=0;i<4;i++){
     const y=-.054-.0158*i,zf=-.054+(-.024-y)*.343,r=.0081-.0005*i;
-    limb(wL.clone().add(V(0,.004-i*.003,0)),V(-.029,y,zf+.009),.0068,mGlove,gun,.0072);
+    limb(wL.clone().add(V(0,.004-i*.003,0)),V(-.029,y,zf+.009),.0068,mGlove,sup,.0072);
     digit([V(-.029,y,zf+.009),V(-.007,y-.001,zf-.0112),V(.015,y-.0025,zf-.008),V(.0275,y-.0035,zf+.003),V(.0295,y-.004,zf+.011)],r,r*.8,V(-.002,0,-.0058));
   }
+  cur=gun;
   // punhos com velcro e antebraços
   rbox(.044,.018,.042,.008,mStrap,.017,-.106,.046,gun,-.75,.3,0);
   rbox(.014,.02,.018,.004,mPad,.037,-.104,.05,gun,-.75,.3,0);
   limb(V(.02,-.116,.068),V(.1,-.27,.34),.026,mSleeve,gun,.023);
-  rbox(.042,.018,.04,.008,mStrap,-.038,-.104,.034,gun,-.75,-.25,0);
-  rbox(.014,.02,.018,.004,mPad,-.057,-.102,.036,gun,-.75,-.25,0);
-  limb(V(-.042,-.116,.056),V(-.13,-.27,.33),.025,mSleeve,gun,.022);
+  rbox(.042,.018,.04,.008,mStrap,-.038,-.104,.034,sup,-.75,-.25,0);
+  rbox(.014,.02,.018,.004,mPad,-.057,-.102,.036,sup,-.75,-.25,0);
+  limb(V(-.042,-.116,.056),V(-.13,-.27,.33),.025,mSleeve,sup,.022);
 
   gun.traverse(o=>{if(o.isMesh&&!o.isSprite){o.castShadow=true;o.receiveShadow=true}});
   /* poses */
-  const HIP={p:V(.052,-.056,-.27),r:V(.03,.22,.03)},ADS={p:V(0,-.0222,-.27),r:V(0,0,0)};
+  const HIP={p:V(.075,-.062,-.27),r:V(.04,.06,.02)},ADS={p:V(0,-.0222,-.27),r:V(0,0,0)};
   let aim=0,aimT=0,kick=0,slideT=9,relT=9,last=performance.now(),run=false,raf=0;
   const RL=1.99;
   function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
   addEventListener('resize',resize);
+  const KG=[[0,[0,0,0,0]],[.1,[.45,.32,.03,-.025]],[.56,[.45,.32,.03,-.025]],[.6,[.42,.26,.026,-.022]],[.64,[.4,.28,.028,-.022]],[.72,[-.25,.08,.012,-.015]],[.88,[-.25,.08,.012,-.015]],[1,[0,0,0,0]]];
+  const KS=[[0,[0,0,0,0,0]],[.06,[0,0,0,0,0]],[.26,[-.03,-.1,.07,.5,.2]],[.32,[-.03,-.1,.07,.5,.2]],[.56,[0,-.035,.005,.05,0]],[.62,[0,0,0,0,0]],[.66,[0,0,0,0,0]],[.74,[.002,.07,.028,.15,-.3]],[.86,[.002,.07,.058,.15,-.3]],[.9,[.002,.07,.058,.15,-.3]],[1,[0,0,0,0,0]]];
+  const KM=[[0,[0]],[.08,[0]],[.27,[-.18]],[.32,[-.1]],[.56,[-.025]],[.6,[0]],[1,[0]]];
+  const KR=[[0,[0]],[.74,[0]],[.86,[.03]],[.885,[.03]],[.9,[0]],[1,[0]]];
+  function kf(K,k){if(k<=K[0][0])return K[0][1];for(let i=0;i<K.length-1;i++){const a=K[i],b=K[i+1];if(k<=b[0]){const t=ease((k-a[0])/(b[0]-a[0]));return a[1].map((v,j)=>v+(b[1][j]-v)*t)}}return K[K.length-1][1]}
   function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
   let lw=0,lh=0;
   function frame(now){
@@ -531,15 +538,15 @@ const G3D=(()=>{
     rig.rotation.x+=kick*.16;rig.position.z+=kick*.028;rig.position.y+=kick*.006;
     // ferrolho
     let so=0;if(slideT<.09)so=.026*Math.sin(Math.PI*slideT/.09);
-    // recarga
-    let mg=0;
-    if(relT<RL){const k=relT/RL;
-      const tilt=k<.2?ease(k/.2):k>.82?1-ease((k-.82)/.18):1;
-      rig.rotation.z+=tilt*.55;rig.rotation.x+=tilt*.25;rig.position.y-=tilt*.03;rig.position.x-=tilt*.02;
-      if(k>.12&&k<.62)mg=k<.37?ease((k-.12)/.25)*.14:.14-ease((k-.37)/.25)*.14;
-      if(k>.66&&k<.8)so=.026*Math.sin(Math.PI*(k-.66)/.14);
+    // recarga: tira o pente, mão traz o novo, bate, puxa o ferrolho
+    let mg=0,mv=true;sup.position.set(0,0,0);sup.rotation.set(0,0,0);
+    if(relT<RL){const k=relT/RL,g=kf(KG,k),h=kf(KS,k);
+      rig.rotation.z+=g[0];rig.rotation.x+=g[1];rig.position.y+=g[2];rig.position.x+=g[3];
+      sup.position.set(h[0],h[1],h[2]);sup.rotation.set(h[3],0,h[4]);
+      mg=-kf(KM,k)[0];mv=!(k>.27&&k<.32);
+      const r=kf(KR,k)[0];if(r>so)so=r;
     }
-    slide.position.z=so;mag.position.y=-mg;mag.visible=!(mg>.13);
+    slide.position.z=so;mag.position.y=-mg;mag.visible=mv;
     if(flash.visible&&slideT>.05){flash.visible=false;fl.intensity=0}
     R.render(sc,cam);
   }
