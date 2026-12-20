@@ -374,73 +374,98 @@ const G3D=(()=>{
   const rim=new T.DirectionalLight(0xbcd4ff,.9);rim.position.set(-1,.6,-1.2);sc.add(rim);
 
   /* texturas de relevo */
-  function noise(n,d,base){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,128,128);
-    for(let i=0;i<n;i++){const v=100+Math.random()*56|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*128,Math.random()*128,d,d)}
-    const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t}
-  const gB=noise(3000,2,'#808080');gB.repeat.set(4,4);
-  const hB=noise(5000,1.5,'#808080');hB.repeat.set(6,6);
-  const M=(o)=>{const m=new T.MeshStandardMaterial(o);m.color.convertSRGBToLinear();m.envMapIntensity=.55;if(m.bumpScale)m.bumpScale=o.bumpScale;return m};
-  const mSlide=M({color:0x2b2e33,metalness:.8,roughness:.34});
-  const mSlide2=M({color:0x3a3e45,metalness:.8,roughness:.3});
-  const mDark=M({color:0x0f1012,metalness:.4,roughness:.55});
-  const mPoly=M({color:0x1e1f21,metalness:.05,roughness:.72});
-  const mGrip=M({color:0x1e1f21,metalness:.05,roughness:.92,bumpMap:gB,bumpScale:.04});
+  function tex(draw,rep){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#808080';x.fillRect(0,0,256,256);draw(x);
+    const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);return t}
+  const gB=tex(x=>{for(let i=0;i<9000;i++){const v=90+Math.random()*80|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*256,Math.random()*256,2,2)}},3);
+  const weave=x=>{for(let i=-256;i<512;i+=5){x.strokeStyle='#9a9a9a';x.lineWidth=2;x.beginPath();x.moveTo(i,0);x.lineTo(i+256,256);x.stroke();x.strokeStyle='#6a6a6a';x.beginPath();x.moveTo(i+256,0);x.lineTo(i,256);x.stroke()}
+    for(let i=0;i<3000;i++){const v=100+Math.random()*56|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*256,Math.random()*256,1.5,1.5)}};
+  const hB=tex(x=>{for(let i=0;i<14000;i++){const v=105+Math.random()*46|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*256,Math.random()*256,1.2,1.2)}},2);
+  const pB=tex(x=>{for(let i=0;i<4000;i++){const v=110+Math.random()*36|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*256,Math.random()*256,3,3)}},3);
+  const M=(o)=>{const m=new T.MeshStandardMaterial(o);m.color.convertSRGBToLinear();m.envMapIntensity=o.env||.55;return m};
+  const mSlide=M({color:0x2c3036,metalness:.82,roughness:.3,env:.75});
+  const mSlide2=M({color:0x40454d,metalness:.85,roughness:.26,env:.8});
+  const mDark=M({color:0x0e0f11,metalness:.4,roughness:.55});
+  const mPoly=M({color:0x1c1d1f,metalness:.05,roughness:.68});
+  const mGrip=M({color:0x1a1b1d,metalness:.05,roughness:.9,bumpMap:gB,bumpScale:.05});
   const mWhite=new T.MeshBasicMaterial({color:0xf2f2f2,toneMapped:false});
-  const mGlove=M({color:0x3d4137,roughness:.9,metalness:0,bumpMap:hB,bumpScale:.025});
-  const mPad=M({color:0x24261f,roughness:.8,metalness:0,bumpMap:hB,bumpScale:.035});
-  const mSleeve=M({color:0x2b2d31,roughness:.97,metalness:0,bumpMap:hB,bumpScale:.02});
+  const mGlove=M({color:0x34382f,roughness:.86,metalness:0,bumpMap:hB,bumpScale:.01});
+  const mPad=M({color:0x1d1f1b,roughness:.55,metalness:.05,bumpMap:pB,bumpScale:.02,env:.6});
+  const mStrap=M({color:0x23251f,roughness:.8,metalness:0,bumpMap:hB,bumpScale:.012});
+  const mSleeve=M({color:0x2a2c30,roughness:.97,metalness:0,bumpMap:hB,bumpScale:.008});
 
   const rig=new T.Group();sc.add(rig);const gun=new T.Group();rig.add(gun);
   const slide=new T.Group();gun.add(slide);
   const box=(w,h,d,m,x,y,z,p,rx)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;(p||gun).add(o);return o};
+  function rboxG(w,h,d,r,seg){const g=new T.BoxGeometry(w,h,d,seg||6,seg||6,seg||6),p=g.attributes.position,v=new T.Vector3(),c=new T.Vector3(),hw=w/2-r,hh=h/2-r,hd=d/2-r;
+    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);c.set(Math.max(-hw,Math.min(hw,v.x)),Math.max(-hh,Math.min(hh,v.y)),Math.max(-hd,Math.min(hd,v.z)));
+      v.sub(c);if(v.lengthSq()>0)v.normalize().multiplyScalar(r);p.setXYZ(i,c.x+v.x,c.y+v.y,c.z+v.z)}
+    g.computeVertexNormals();return g}
+  const rbox=(w,h,d,r,m,x,y,z,p,rx,ry,rz)=>{const o=new T.Mesh(rboxG(w,h,d,r),m);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||gun).add(o);return o};
   function limb(a,b,r,m,p,r2){const d=b.clone().sub(a),L=d.length(),g=new T.Group();r2=r2||r;
-    g.add(new T.Mesh(new T.CylinderGeometry(r2,r,L,18,1,true),m));
-    const s1=new T.Mesh(new T.SphereGeometry(r2,18,12),m);s1.position.y=L/2;g.add(s1);
-    const s2=new T.Mesh(new T.SphereGeometry(r,18,12),m);s2.position.y=-L/2;g.add(s2);
+    g.add(new T.Mesh(new T.CylinderGeometry(r2,r,L,20,1,true),m));
+    const s1=new T.Mesh(new T.SphereGeometry(r2,20,14),m);s1.position.y=L/2;g.add(s1);
+    const s2=new T.Mesh(new T.SphereGeometry(r,20,14),m);s2.position.y=-L/2;g.add(s2);
     g.position.copy(a).add(b).multiplyScalar(.5);g.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());(p||gun).add(g);return g}
-  function blob(x,y,z,sx,sy,sz,m,p,rx,ry,rz){const o=new T.Mesh(new T.SphereGeometry(1,28,20),m);o.scale.set(sx,sy,sz);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||gun).add(o);return o}
+  function finger(pts,r0,r1,m,pad){for(let i=0;i<pts.length-1;i++){const k=i/(pts.length-1),k2=(i+1)/(pts.length-1);
+    limb(pts[i],pts[i+1],r0+(r1-r0)*k,m,gun,r0+(r1-r0)*k2)}
+    if(pad){const a=pts[0],b=pts[1],mid=a.clone().lerp(b,.5),d=b.clone().sub(a).normalize();
+      const o=new T.Mesh(rboxG(.007,.006,a.distanceTo(b)*.75,.0025),mPad);o.position.copy(mid).add(pad);o.quaternion.setFromUnitVectors(V(0,0,1),d);gun.add(o)}}
+  function blob(x,y,z,sx,sy,sz,m,p,rx,ry,rz){const o=new T.Mesh(new T.SphereGeometry(1,32,22),m);o.scale.set(sx,sy,sz);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||gun).add(o);return o}
   function rrect(w,h,r,cy){const s=new T.Shape(),x=-w/2,y=-h/2+(cy||0);
     s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
     s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
 
   /* ferrolho */
-  const sh=new T.Shape();sh.moveTo(-.013,-.012);sh.lineTo(.013,-.012);sh.lineTo(.013,.0125);sh.lineTo(.0092,.018);sh.lineTo(-.0092,.018);sh.lineTo(-.013,.0125);sh.lineTo(-.013,-.012);
-  const sg=new T.ExtrudeGeometry(sh,{depth:.184,bevelEnabled:true,bevelSize:.0009,bevelThickness:.0012,bevelSegments:3,curveSegments:4});sg.translate(0,0,-.184);
+  const sh=new T.Shape();sh.moveTo(-.0128,-.012);sh.lineTo(.0128,-.012);sh.lineTo(.0128,.0122);sh.quadraticCurveTo(.0128,.0135,.0118,.0145);sh.lineTo(.0092,.0178);sh.quadraticCurveTo(.0085,.0185,.0075,.0185);
+  sh.lineTo(-.0075,.0185);sh.quadraticCurveTo(-.0085,.0185,-.0092,.0178);sh.lineTo(-.0118,.0145);sh.quadraticCurveTo(-.0128,.0135,-.0128,.0122);sh.lineTo(-.0128,-.012);
+  const sg=new T.ExtrudeGeometry(sh,{depth:.184,bevelEnabled:true,bevelSize:.0008,bevelThickness:.0014,bevelSegments:4,curveSegments:6});sg.translate(0,0,-.184);
   slide.add(new T.Mesh(sg,mSlide));
-  for(let i=0;i<8;i++){const z=-.006-i*.0034;box(.0011,.019,.0015,mDark,.0136,.0005,z,slide);box(.0011,.019,.0015,mDark,-.0136,.0005,z,slide)}
-  box(.0095,.0016,.036,mDark,.0034,.0183,-.068,slide);
-  box(.0078,.0016,.03,mSlide2,.0034,.0187,-.066,slide);
-  box(.017,.019,.0012,mSlide2,0,.0005,.0017,slide);
-  box(.0028,.009,.0012,mDark,0,-.001,.0024,slide);
-  /* alça de mira em U */
-  box(.0074,.0068,.0072,mDark,-.0058,.0213,-.008,slide);
-  box(.0074,.0068,.0072,mDark,.0058,.0213,-.008,slide);
-  box(.0222,.0028,.0072,mDark,0,.0186,-.008,slide);
-  box(.0006,.0042,.0004,mWhite,-.0021,.0225,-.0042,slide);
-  box(.0006,.0042,.0004,mWhite,.0021,.0225,-.0042,slide);
-  box(.0048,.0006,.0004,mWhite,0,.0203,-.0042,slide);
-  /* massa de mira com ponto branco */
-  box(.0032,.0058,.0058,mDark,0,.0205,-.178,slide);
-  const fd=new T.Mesh(new T.CircleGeometry(.00105,20),mWhite);fd.position.set(0,.0222,-.1748);slide.add(fd);
-  /* cano */
-  const bar=new T.Mesh(new T.CylinderGeometry(.0066,.0066,.004,24),mSlide2);bar.rotation.x=Math.PI/2;bar.position.set(0,0,-.1855);slide.add(bar);
+  // serrilhado traseiro e dianteiro (os dois lados)
+  for(let i=0;i<9;i++){const z=-.005-i*.0031;[-1,1].forEach(sd=>box(.0012,.0195,.0013,mDark,sd*.0134,.0002,z,slide))}
+  for(let i=0;i<6;i++){const z=-.15-i*.0031;[-1,1].forEach(sd=>box(.0012,.016,.0013,mDark,sd*.0134,.0012,z,slide))}
+  // janela de ejeção e cano
+  box(.0095,.0016,.036,mDark,.0033,.0184,-.068,slide);
+  box(.0078,.0016,.03,mSlide2,.0033,.0188,-.066,slide);
+  box(.0034,.0012,.0062,mSlide2,.0128,.004,-.072,slide);
+  // placa traseira
+  rbox(.017,.019,.0016,.0006,mSlide2,0,.0005,.0018,slide);
+  box(.0026,.009,.0012,mDark,0,-.001,.0026,slide);
+  // alça de mira em U
+  rbox(.0074,.0068,.0072,.0008,mDark,-.0058,.0215,-.008,slide);
+  rbox(.0074,.0068,.0072,.0008,mDark,.0058,.0215,-.008,slide);
+  rbox(.0222,.003,.0072,.0006,mDark,0,.0188,-.008,slide);
+  box(.0006,.0042,.0004,mWhite,-.0021,.0227,-.0042,slide);
+  box(.0006,.0042,.0004,mWhite,.0021,.0227,-.0042,slide);
+  box(.0048,.0006,.0004,mWhite,0,.0205,-.0042,slide);
+  // massa de mira
+  rbox(.0032,.0058,.0058,.0006,mDark,0,.0207,-.178,slide);
+  const fd=new T.Mesh(new T.CircleGeometry(.00105,20),mWhite);fd.position.set(0,.0222,-.1749);slide.add(fd);
+  // cano
+  const bar=new T.Mesh(new T.CylinderGeometry(.0066,.0066,.004,28),mSlide2);bar.rotation.x=Math.PI/2;bar.position.set(0,0,-.1858);slide.add(bar);
+  const bore=new T.Mesh(new T.CircleGeometry(.0045,24),mDark);bore.position.set(0,0,-.1879);bore.rotation.y=Math.PI;slide.add(bore);
 
   /* armação */
   const fr=new T.Group();gun.add(fr);
-  box(.0252,.012,.152,mPoly,0,-.018,-.104,fr);
-  box(.0242,.013,.034,mPoly,0,-.0185,-.008,fr);
-  for(let i=0;i<3;i++)box(.0262,.0018,.004,mDark,0,-.0245,-.158+i*.009,fr);
-  box(.002,.003,.012,mDark,-.0134,-.015,-.062,fr);
-  box(.002,.003,.012,mDark,.0134,-.015,-.062,fr);
+  rbox(.0252,.0125,.152,.002,mPoly,0,-.0182,-.104,fr);
+  rbox(.0244,.0135,.036,.003,mPoly,0,-.0186,-.008,fr);
+  rbox(.026,.006,.03,.0025,mPoly,0,-.0245,.004,fr,-.2); // rabo de castor
+  for(let i=0;i<3;i++)box(.0262,.0018,.0035,mDark,0,-.0248,-.158+i*.009,fr);
+  // lateral esquerda: retém do ferrolho, desmontagem, botão do carregador
+  rbox(.0016,.0032,.019,.0007,mDark,-.0134,-.0142,-.052,fr);
+  rbox(.0022,.0052,.0042,.0009,mDark,-.0137,-.0116,-.044,fr);
+  rbox(.0014,.0026,.0085,.0006,mSlide2,-.0132,-.0163,-.074,fr);
+  rbox(.0014,.0026,.0085,.0006,mSlide2,.0132,-.0163,-.074,fr);
   const grip=new T.Group();grip.position.set(0,-.024,-.02);grip.rotation.x=-.33;fr.add(grip);
-  const gg=new T.ExtrudeGeometry(rrect(.03,.054,.011,-.008),{depth:.098,bevelEnabled:true,bevelSize:.0015,bevelThickness:.0015,bevelSegments:2,curveSegments:6});
+  const gg=new T.ExtrudeGeometry(rrect(.03,.054,.012,-.008),{depth:.098,bevelEnabled:true,bevelSize:.0016,bevelThickness:.0016,bevelSegments:3,curveSegments:8});
   gg.rotateX(Math.PI/2);grip.add(new T.Mesh(gg,mGrip));
+  rbox(.006,.006,.006,.0025,mDark,-.0152,-.004,-.028,grip); // botão do carregador
+  for(let i=0;i<3;i++){const f=new T.Mesh(new T.CylinderGeometry(.0042,.0042,.03,16),mGrip);f.rotation.z=Math.PI/2;f.position.set(0,-.038-i*.018,-.036);grip.add(f)}
   const mag=new T.Group();grip.add(mag);
   box(.022,.09,.034,mDark,0,-.05,-.01,mag);
-  box(.033,.007,.056,mPoly,0,-.1015,-.008,mag);
-  const tgG=new T.TorusGeometry(.0205,.0028,10,28,Math.PI);tgG.rotateZ(Math.PI);tgG.rotateY(Math.PI/2);
+  rbox(.034,.008,.057,.003,mPoly,0,-.1015,-.008,mag);
+  const tgG=new T.TorusGeometry(.0205,.0028,12,32,Math.PI);tgG.rotateZ(Math.PI);tgG.rotateY(Math.PI/2);
   const tg=new T.Mesh(tgG,mPoly);tg.position.set(0,-.024,-.069);fr.add(tg);
-  box(.0055,.019,.004,mDark,0,-.034,-.067,fr,.28);
+  rbox(.0055,.019,.004,.0015,mDark,0,-.034,-.067,fr,.28);
 
   /* clarão */
   const fc=document.createElement('canvas');fc.width=fc.height=128;const fx=fc.getContext('2d');
@@ -450,33 +475,32 @@ const G3D=(()=>{
   flash.position.set(0,0,-.21);flash.visible=false;gun.add(flash);
   const fl=new T.PointLight(0xffb050,0,.8);fl.position.set(0,.01,-.2);gun.add(fl);
 
-  /* mãos com luva */
-  // mão forte (direita)
-  blob(.011,-.07,.014,.024,.05,.03,mGlove,gun,-.33);
-  blob(.003,-.031,.006,.019,.013,.02,mGlove);
-  blob(.026,-.062,-.004,.007,.034,.016,mPad,gun,-.33);
-  limb(V(-.012,-.031,-.002),V(-.016,-.027,-.038),.0088,mGlove,gun,.0082);
-  limb(V(-.016,-.027,-.038),V(-.018,-.025,-.058),.0082,mGlove,gun,.0076);
-  limb(V(.017,-.032,-.028),V(.008,-.036,-.058),.0078,mGlove);
-  limb(V(.008,-.036,-.058),V(.001,-.039,-.066),.0074,mGlove);
-  // mão de apoio (esquerda)
-  blob(-.029,-.074,-.012,.019,.046,.036,mGlove,gun,-.33);
-  limb(V(-.03,-.046,.002),V(-.027,-.039,-.04),.0092,mGlove,gun,.0088);
-  limb(V(-.027,-.039,-.04),V(-.024,-.036,-.064),.0088,mGlove,gun,.008);
+  /* mãos com luva tática */
+  // mão forte (direita): costas da mão, reforço dos nós, polegar, indicador no gatilho
+  rbox(.05,.074,.032,.013,mGlove,.012,-.066,.016,gun,-.33,.38,0);
+  rbox(.026,.02,.03,.009,mGlove,.004,-.032,.006,gun,-.2,.2,0);
+  [-.045,-.06,-.075,-.089].forEach((y,i)=>rbox(.009,.0125,.016,.004,mPad,.029,y,-.008+(-.024-y)*.33,gun,-.33,.5,0));
+  rbox(.007,.05,.012,.003,mPad,.033,-.07,.005,gun,-.33,.45,0);
+  finger([V(-.011,-.031,-.002),V(-.016,-.027,-.032),V(-.018,-.025,-.052),V(-.0185,-.0245,-.062)],.0092,.0074,mGlove,V(-.006,.004,0));
+  finger([V(.019,-.034,-.026),V(.012,-.036,-.05),V(.005,-.038,-.062),V(.0005,-.041,-.068)],.0082,.0068,mGlove);
+  // mão de apoio (esquerda): palma, polegar, quatro dedos envolvendo
+  rbox(.026,.07,.05,.011,mGlove,-.029,-.073,-.012,gun,-.33,-.15,0);
+  rbox(.012,.05,.035,.005,mPad,-.043,-.074,-.01,gun,-.33,-.15,0);
+  finger([V(-.03,-.046,.004),V(-.028,-.04,-.03),V(-.025,-.036,-.054),V(-.0235,-.035,-.068)],.0098,.0078,mGlove,V(-.007,.003,0));
   for(let i=0;i<4;i++){
-    const y=-.052-.0155*i,zf=-.054+(-.024-y)*.343,r=.0088-.0006*i;
-    const a=V(-.027,y,zf+.006),b=V(-.004,y-.001,zf-.0115),c=V(.022,y-.003,zf-.006),d=V(.031,y-.004,zf+.01);
-    limb(a,b,r,mGlove);limb(b,c,r*.96,mGlove);limb(c,d,r*.9,mGlove);
-    blob(b.x,b.y,b.z-.004,.006,.004,.003,mPad);
+    const y=-.053-.0152*i,zf=-.054+(-.024-y)*.343,r=.0088-.0005*i;
+    finger([V(-.028,y,zf+.007),V(-.006,y-.001,zf-.0118),V(.016,y-.0025,zf-.0085),V(.029,y-.0035,zf+.003),V(.031,y-.004,zf+.012)],r,r*.82,mGlove,V(-.002,0,-.006));
   }
-  // punhos e antebraços
-  limb(V(.012,-.098,.036),V(.02,-.12,.075),.024,mPad);
-  limb(V(.02,-.118,.07),V(.1,-.27,.34),.029,mSleeve,gun,.026);
-  limb(V(-.033,-.098,.024),V(-.043,-.12,.062),.023,mPad);
-  limb(V(-.043,-.118,.058),V(-.13,-.27,.33),.028,mSleeve,gun,.025);
+  // punhos com velcro e antebraços
+  rbox(.052,.02,.05,.008,mStrap,.017,-.106,.046,gun,-.75,.3,0);
+  rbox(.016,.022,.02,.004,mPad,.04,-.104,.05,gun,-.75,.3,0);
+  limb(V(.02,-.116,.068),V(.1,-.27,.34),.03,mSleeve,gun,.026);
+  rbox(.05,.02,.048,.008,mStrap,-.038,-.104,.034,gun,-.75,-.25,0);
+  rbox(.016,.022,.02,.004,mPad,-.06,-.102,.036,gun,-.75,-.25,0);
+  limb(V(-.042,-.116,.056),V(-.13,-.27,.33),.029,mSleeve,gun,.025);
 
   /* poses */
-  const HIP={p:V(.072,-.082,-.29),r:V(.03,.13,-.07)},ADS={p:V(0,-.0222,-.27),r:V(0,0,0)};
+  const HIP={p:V(.095,-.062,-.3),r:V(.1,.5,.08)},ADS={p:V(0,-.0222,-.27),r:V(0,0,0)};
   let aim=0,aimT=0,kick=0,slideT=9,relT=9,last=performance.now(),run=false,raf=0;
   const RL=1.3;
   function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
