@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fóton AR</title>
+<meta name="claude:search" content="Protótipo de jogo de laser tag em realidade aumentada para celular. O jogador cadastra os alvos pela cor da roupa, aperta atirar, tira uma foto com a câmera e o jogo detecta se a cor do alvo está na mira. Tem cronômetro, munição, recarga e placar, numa tela vermelho-escura com mira ciano. Parecido com Light Wars AR e laser tag.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#22070f;--bg2:#3b0c1a;--bg3:#55142a;--ink:#f6efe6;--mut:#d4b3b9;--ac:#3ee6ff;--hit:#ffe14d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Chakra Petch",Rubik,sans-serif;line-height:1.05;margin:0}
+button,.btn{font:600 16px Rubik,sans-serif;min-height:44px;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--bg3);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;user-select:none;-webkit-user-select:none}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+input,select{font:16px Rubik,sans-serif;min-height:44px;border-radius:10px;border:1px solid #7a2a40;background:var(--bg);color:var(--ink);padding:8px 10px;width:100%}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--bg2);padding:20px 0 0}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:16px;align-items:end}
+.top h1{font-size:clamp(36px,9vw,52px);color:var(--ac)}
+.top p{margin:6px 0 18px;color:var(--mut)}
+.top svg{width:140px;height:140px;display:block}
+@media(max-width:420px){.top .wrap{grid-template-columns:minmax(0,1fr) 96px}.top svg{width:96px;height:96px}}
+</style>
+<header class="top"><div class="wrap">
+  <div>
+    <h1>Fóton AR</h1>
+    <p>Laser tag com a câmera do celular. Aponte pra roupa colorida do adversário e atire.</p>
+  </div>
+  <svg viewBox="0 0 140 140" aria-hidden="true">
+    <circle cx="70" cy="70" r="54" fill="none" stroke="#3ee6ff" stroke-width="5"/>
+    <circle cx="70" cy="70" r="30" fill="none" stroke="#3ee6ff" stroke-width="3" opacity=".6"/>
+    <path d="M70 6v30M70 104v30M6 70h30M104 70h30" stroke="#3ee6ff" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="70" cy="70" r="9" fill="#e8283c"/>
+    <circle cx="70" cy="70" r="4" fill="#ffe14d"/>
+  </svg>
+</div></header>
+
+<style>
+section{padding:20px 0 28px}
+h2{font-size:28px;margin-bottom:6px}
+.hint{color:var(--mut);margin:0 0 14px;font-size:15px}
+.pl{display:grid;gap:10px;margin-bottom:14px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) 128px;gap:8px;align-items:center;background:var(--bg2);border-radius:14px;padding:10px}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid #fff3}
+.row .acts{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap}
+.row .acts .btn,.row .acts button{min-height:40px;padding:6px 12px;font-size:14px;background:var(--bg3)}
+.cal{font-size:13px;color:var(--mut)}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 18px}
+.seg button[aria-pressed=true]{background:var(--ac);color:#0b1a1f}
+.go{width:100%;font-size:20px;min-height:58px;background:var(--ac);color:#0b1a1f;font-family:"Chakra Petch",sans-serif}
+.sample{font-size:13px;color:var(--mut);margin:-4px 0 12px}
+</style>
+<section id="setup"><div class="wrap">
+  <h2>Seus alvos</h2>
+  <p class="hint">Cada adversário escolhe uma cor bem forte de camiseta ou colete. Se der, toque em <b>Calibrar</b> e fotografe a roupa dele pra mira reconhecer melhor.</p>
+  <div class="pl" id="plist"></div>
+  <p class="sample" id="sampleNote">Ana e Beto são exemplos: troque pelos nomes dos seus amigos.</p>
+  <button id="add" type="button">+ Adicionar alvo</button>
+  <h2 style="margin-top:22px;font-size:22px">Duração da partida</h2>
+  <div class="seg" id="durs"></div>
+  <button class="go" id="start" type="button">Começar partida</button>
+  <input class="vh" type="file" id="calin" accept="image/*" capture="environment" tabindex="-1">
+</div></section>
+
+<style>
+#play .hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.hud div{background:var(--bg2);border-radius:14px;padding:10px 12px}
+.hud small{display:block;color:var(--mut);font-size:13px}
+.hud .big{font-size:30px}
+.scope{position:relative;aspect-ratio:4/3;background:#120307;border-radius:18px;overflow:hidden;display:grid;place-items:center;border:2px solid #5a1a2c}
+.scope canvas{width:100%;height:100%;object-fit:contain;display:block}
+.scope .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:20px}
+.scope .ph svg{width:120px;height:120px;opacity:.85}
+.scope.live{aspect-ratio:3/4;max-height:68vh;width:100%}
+.scope video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xh{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.xh .box{width:var(--bs,24%);aspect-ratio:1;border:3px solid var(--ac);border-radius:10px;box-shadow:0 0 0 2000px rgba(20,3,8,.28);position:relative}
+.xh .box::before,.xh .box::after{content:"";position:absolute;left:50%;top:50%;background:var(--ac);transform:translate(-50%,-50%)}
+.xh .box::before{width:3px;height:36%}.xh .box::after{height:3px;width:36%}
+.xh.on .box{border-color:#e8283c;animation:pulse .5s infinite alternate}
+.xh.on .box::before,.xh.on .box::after{background:#e8283c}
+.xh .lock{position:absolute;top:12px;left:12px;right:12px;text-align:center;font:700 18px "Chakra Petch",sans-serif;color:#fff;text-shadow:0 1px 4px #000}
+@keyframes pulse{to{transform:scale(1.06)}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .18s ease-out}
+@keyframes fl{from{opacity:.55}to{opacity:0}}
+.verdict{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 14px;border-radius:12px;font:700 20px "Chakra Petch",sans-serif;background:#000b;text-align:center}
+.verdict.ok{color:var(--hit)}
+.fire{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;margin:14px 0}
+.fire .btn{min-height:72px;font:700 26px "Chakra Petch",sans-serif;background:#e8283c;color:#fff;border-radius:16px}
+.fire .btn.off{background:#5a1a2c;color:#c08a95}
+.fire button{min-height:72px;border-radius:16px}
+.ammo{display:flex;gap:5px;margin-top:4px}
+.ammo i{width:9px;height:20px;border-radius:3px;background:var(--hit)}
+.ammo i.e{background:#5a1a2c}
+.board{display:grid;gap:8px}
+.brow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg2);border-radius:12px;padding:10px 12px}
+.brow .dot{width:20px;height:20px;border-radius:50%}
+.brow b{font:700 22px "Chakra Petch",sans-serif}
+.brow .bar{grid-column:1/4;height:6px;background:#5a1a2c;border-radius:3px;overflow:hidden}
+.brow .bar span{display:block;height:100%;background:var(--ac)}
+.msg{min-height:24px;color:var(--hit);font-weight:500;text-align:center;margin:0 0 8px}
+.stop{margin-top:16px;width:100%;background:transparent;border:1px solid #7a2a40;color:var(--mut)}
+</style>
+<section id="play" hidden><div class="wrap">
+  <div class="hud">
+    <div><small>Tempo</small><span class="big" id="time">3:00</span></div>
+    <div><small>Munição</small><div class="ammo" id="ammo"></div></div>
+    <div><small>Acertos</small><span class="big" id="hitsTot">0</span></div>
+  </div>
+  <div class="scope" id="scope">
+    <video id="vid" playsinline muted autoplay hidden></video>
+    <canvas id="shot" hidden></canvas>
+    <div class="ph" id="ph">
+      <div>
+        <svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="40" fill="none" stroke="#3ee6ff" stroke-width="4"/><path d="M70 10v34M70 96v34M10 70h34M96 70h34" stroke="#3ee6ff" stroke-width="4" stroke-linecap="round"/></svg>
+        <p id="phText">Mire com o <b>centro da câmera</b> na roupa do adversário e tire a foto.</p>
+      </div>
+    </div>
+    <div class="xh" id="xh" hidden><span class="box"></span><span class="lock" id="lock"></span></div>
+    <div class="flash" id="flash"></div>
+    <div class="verdict" id="verdict" hidden></div>
+  </div>
+  <div class="fire">
+    <label class="btn" id="fireBtn" for="cam" role="button" tabindex="0">ATIRAR</label>
+    <button type="button" id="reload">Recarregar</button>
+  </div>
+  <input class="vh" type="file" id="cam" accept="image/*" capture="environment" tabindex="-1">
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="board" id="board"></div>
+  <button class="stop" type="button" id="stop">Encerrar partida</button>
+</div></section>
+
+<style>
+#end h2{font-size:clamp(32px,8vw,48px);color:var(--hit)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+.stats div{background:var(--bg2);border-radius:14px;padding:12px}
+.stats small{color:var(--mut);display:block;font-size:13px}
+.stats .big{font-size:34px}
+.again{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.again button:first-child{background:var(--ac);color:#0b1a1f}
+</style>
+<section id="end" hidden><div class="wrap">
+  <h2 id="endTitle">Fim de jogo</h2>
+  <div class="stats">
+    <div><small>Acertos</small><span class="big" id="eHits">0</span></div>
+    <div><small>Precisão</small><span class="big" id="eAcc">0%</span></div>
+  </div>
+  <div class="board" id="eBoard"></div>
+  <div class="again">
+    <button type="button" id="again">Jogar de novo</button>
+    <button type="button" id="edit">Editar alvos</button>
+  </div>
+</div></section>
+
+<style>
+footer{border-top:1px solid #4a1222;padding:16px 0 32px;color:var(--mut);font-size:14px}
+</style>
+<footer><div class="wrap">
+  Protótipo de teste. Quando o navegador libera a câmera, a mira fica ao vivo e o tiro é na hora; se não libera, o jogo usa uma foto por tiro. Cada celular conta os próprios acertos; no fim, comparem os placares.
+</div></footer>
+
+<canvas id="work" hidden></canvas>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS=[
+  {k:'vermelho',h:0,c:'#e8283c'},{k:'laranja',h:24,c:'#ff7a1a'},{k:'amarelo',h:54,c:'#ffd21f'},
+  {k:'verde',h:130,c:'#2fbf55'},{k:'azul',h:215,c:'#2a6cf0'},{k:'roxo',h:275,c:'#8a43e0'},{k:'rosa',h:325,c:'#ff4fa8'}];
+const col=k=>COLORS.find(c=>c.k===k)||COLORS[0];
+const DURS=[[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min']];
+const MAXAMMO=6;
+
+let S={screen:'setup',sample:true,players:[{id:1,name:'Ana',color:'vermelho',hue:null},{id:2,name:'Beto',color:'azul',hue:null}],dur:180,end:0,ammo:MAXAMMO,shots:0,hits:{},nextId:3};
+let calId=null,reloading=false,ac=null,timer=null;
+
+/* ---------- som ---------- */
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){ac=null}}
+function tone(f1,f2,dur,type,vol){
+  if(!ac)return;try{
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}
+}
+const sLaser=()=>tone(1600,180,.2,'square',.12);
+const sHit=()=>{tone(660,880,.12,'triangle',.2);setTimeout(()=>tone(990,1320,.18,'triangle',.2),110)};
+const sMiss=()=>tone(160,60,.25,'sawtooth',.12);
+const sReload=()=>{tone(300,500,.08,'square',.08);setTimeout(()=>tone(500,900,.1,'square',.08),300)};
+
+/* ---------- cor ---------- */
+function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+  if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}
+  return [h,mx?d/mx:0,mx]}
+const hd=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+const work=$('work'),wctx=work.getContext('2d',{willReadFrequently:true});
+
+async function loadImg(file){
+  const url=URL.createObjectURL(file);const img=new Image();img.src=url;
+  try{await img.decode()}catch(e){await new Promise((res,rej)=>{img.onload=res;img.onerror=rej})}
+  return img;
+}
+function centerPixels(img){
+  const W=320,H=Math.max(1,Math.round(img.naturalHeight/img.naturalWidth*W));
+  work.width=W;work.height=H;wctx.drawImage(img,0,0,W,H);
+  const s=Math.round(Math.min(W,H)*.24),x0=(W-s)>>1,y0=(H-s)>>1;
+  return {d:wctx.getImageData(x0,y0,s,s).data,W,H,box:[x0,y0,s]};
+}
+function dominantHue(img){
+  const {d}=centerPixels(img);const bins=new Array(36).fill(0);let sat=0,n=0;
+  for(let i=0;i<d.length;i+=4){n++;const [h,s,v]=hsv(d[i],d[i+1],d[i+2]);if(s<.35||v<.2)continue;sat++;bins[Math.floor(h/10)%36]++}
+  if(sat<n*.12)return null;
+  let bi=0;bins.forEach((c,i)=>{if(c>bins[bi])bi=i});
+  return bi*10+5;
+}
+function scan(d){
+  const T=S.players.map(p=>({p,h:p.hue!=null?p.hue:col(p.color).h,tol:p.hue!=null?16:20}));
+  const cnt=T.map(()=>0);let n=0;
+  for(let i=0;i<d.length;i+=4){n++;const [h,s,v]=hsv(d[i],d[i+1],d[i+2]);if(s<.35||v<.2)continue;
+    let best=-1,bd=999;T.forEach((t,j)=>{const x=hd(h,t.h);if(x<t.tol&&x<bd){bd=x;best=j}});if(best>=0)cnt[best]++}
+  let bj=-1,bf=0;cnt.forEach((c,j)=>{const f=c/n;if(f>bf){bf=f;bj=j}});
+  return {p:bj>=0?T[bj].p:null,frac:bf};
+}
+function analyze(img){const {d,W,H,box}=centerPixels(img);return Object.assign(scan(d),{W,H,box})}
+
+/* ---------- câmera ao vivo ---------- */
+let stream=null,live=false,loopT=0,lockP=null,cool=0;
+const vid=$('vid'),lctx=(()=>{const c=document.createElement('canvas');c.width=c.height=64;return c.getContext('2d',{willReadFrequently:true})})();
+const BOX=.24;
+async function startCam(){
+  stopCam();live=false;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw 0;
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+    vid.srcObject=stream;await vid.play();live=true;
+  }catch(e){live=false;stream=null}
+  setMode();
+  if(live)loop();
+}
+function stopCam(){try{stream?.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;live=false;cancelAnimationFrame(loopT)}
+function setMode(){
+  $('scope').classList.toggle('live',live);vid.hidden=!live;$('xh').hidden=!live;
+  $('ph').hidden=live||!$('shot').hidden;$('shot').hidden=live||$('shot').hidden;
+  if(live)$('fireBtn').removeAttribute('for');else $('fireBtn').setAttribute('for','cam');
+}
+function crop(){
+  const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return null;
+  const r=$('scope').getBoundingClientRect(),sc=Math.max(r.width/vw,r.height/vh);
+  const s=BOX*Math.min(r.width,r.height)/sc;
+  $('xh').style.setProperty('--bs',(BOX*Math.min(r.width,r.height))+'px');
+  lctx.drawImage(vid,(vw-s)/2,(vh-s)/2,s,s,0,0,64,64);
+  return lctx.getImageData(0,0,64,64).data;
+}
+let last=0;
+function loop(t){
+  loopT=requestAnimationFrame(loop);
+  if(!live||S.screen!=='play'||t-last<110)return;last=t;
+  const d=crop();if(!d)return;const r=scan(d);
+  lockP=r.p&&r.frac>=.15?r.p:null;
+  $('xh').classList.toggle('on',!!lockP);
+  $('lock').textContent=lockP?'ALVO: '+lockP.name:'';
+}
+function liveShot(){
+  const now=Date.now();if(now<cool)return;cool=now+350;
+  const d=crop();if(!d)return;
+  S.ammo=Math.max(0,S.ammo-1);S.shots++;
+  const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+  const r=scan(d);verdict(r);renderPlay();
+}
+let vT=0;
+function verdict(r){
+  const ok=r.p&&r.frac>=.15,v=$('verdict');v.hidden=false;v.classList.toggle('ok',!!ok);
+  if(ok){S.hits[r.p.id]=(S.hits[r.p.id]||0)+1;v.textContent='ACERTOU '+r.p.name.toUpperCase()+'!';$('msg').textContent='';sHit()}
+  else if(r.p&&r.frac>=.06){v.textContent='De raspão em '+r.p.name+'. Mire no meio!';$('msg').textContent='';sMiss()}
+  else{v.textContent='Errou';$('msg').textContent='Nenhuma cor de alvo no centro da mira.';sMiss()}
+  if(live){clearTimeout(vT);vT=setTimeout(()=>v.hidden=true,1100)}
+  return ok;
+}
+
+/* ---------- desenho ---------- */
+function drawShot(img,res,ok){
+  const c=$('shot'),ctx=c.getContext('2d');
+  const W=Math.min(900,img.naturalWidth),H=Math.round(img.naturalHeight/img.naturalWidth*W);
+  c.width=W;c.height=H;ctx.drawImage(img,0,0,W,H);
+  const k=W/res.W,[x0,y0,s]=res.box.map(v=>v*k);
+  ctx.fillStyle='rgba(20,3,8,.45)';
+  ctx.fillRect(0,0,W,y0);ctx.fillRect(0,y0+s,W,H-y0-s);ctx.fillRect(0,y0,x0,s);ctx.fillRect(x0+s,y0,W-x0-s,s);
+  ctx.strokeStyle=ok?'#ffe14d':'#3ee6ff';ctx.lineWidth=Math.max(3,W/160);
+  ctx.strokeRect(x0,y0,s,s);
+  const cx=x0+s/2,cy=y0+s/2,r=s*.18;
+  ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
+  c.hidden=false;$('ph').hidden=true;
+}
+
+/* ---------- telas ---------- */
+function show(){['setup','play','end'].forEach(id=>$(id).hidden=S.screen!==id);}
+function renderSetup(){
+  $('plist').innerHTML=S.players.map(p=>{const c=col(p.color);return `
+  <div class="row" data-id="${p.id}">
+    <span class="sw" style="background:${c.c}"></span>
+    <input id="pn-${p.id}" data-f="name" value="${esc(p.name)}" aria-label="Nome do alvo" maxlength="20">
+    <select id="pc-${p.id}" data-f="color" aria-label="Cor do alvo">${COLORS.map(o=>`<option value="${o.k}"${o.k===p.color?' selected':''}>${o.k}</option>`).join('')}</select>
+    <div class="acts">
+      <label class="btn" for="calin" data-cal="${p.id}">Calibrar</label>
+      <button type="button" data-del="${p.id}">Remover</button>
+      <span class="cal">${p.hue!=null?'calibrado ✓':'cor padrão'}</span>
+    </div>
+  </div>`}).join('');
+  $('sampleNote').hidden=!S.sample;
+  $('durs').innerHTML=DURS.map(([v,l])=>`<button type="button" data-dur="${v}" aria-pressed="${S.dur===v}">${l}</button>`).join('');
+  $('start').disabled=!S.players.length;
+}
+function savePlayers(){try{localStorage.setItem('foton-players',JSON.stringify(S.players))}catch(e){}}
+function totalHits(){return Object.values(S.hits).reduce((a,b)=>a+b,0)}
+function boardHTML(){
+  const mx=Math.max(1,...S.players.map(p=>S.hits[p.id]||0));
+  return [...S.players].sort((a,b)=>(S.hits[b.id]||0)-(S.hits[a.id]||0)).map(p=>{const h=S.hits[p.id]||0;return `
+  <div class="brow"><span class="dot" style="background:${col(p.color).c}"></span><span>${esc(p.name)}</span><b>${h}</b>
+  <div class="bar"><span style="width:${h/mx*100}%"></span></div></div>`}).join('');
+}
+function renderPlay(){
+  $('ammo').innerHTML=Array.from({length:MAXAMMO},(_,i)=>`<i class="${i<S.ammo?'':'e'}"></i>`).join('');
+  $('hitsTot').textContent=totalHits();
+  $('board').innerHTML=boardHTML();
+  $('fireBtn').classList.toggle('off',S.ammo<=0||reloading);
+  $('fireBtn').textContent=reloading?'RECARREGANDO…':S.ammo<=0?'SEM MUNIÇÃO':'ATIRAR';
+  tickTime();
+}
+function renderEnd(){
+  const t=totalHits();
+  $('eHits').textContent=t;
+  $('eAcc').textContent=(S.shots?Math.round(t/S.shots*100):0)+'%';
+  $('endTitle').textContent=t?'Fim de jogo!':'Fim de jogo';
+  $('eBoard').innerHTML=boardHTML();
+}
+function render(){show();if(S.screen==='setup')renderSetup();if(S.screen==='play')renderPlay();if(S.screen==='end')renderEnd()}
+
+function tickTime(){
+  const left=Math.max(0,Math.ceil((S.end-Date.now())/1000));
+  $('time').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  if(S.screen==='play'&&left<=0)finish();
+}
+function startTimer(){clearInterval(timer);timer=setInterval(()=>{if(S.screen==='play')tickTime()},250)}
+function finish(){stopCam();S.screen='end';clearInterval(timer);tone(880,220,.6,'triangle',.18);render()}
+
+/* ---------- eventos: configuração ---------- */
+$('plist').addEventListener('input',e=>{
+  const row=e.target.closest('.row');if(!row)return;const p=S.players.find(x=>x.id==row.dataset.id);if(!p)return;
+  if(e.target.dataset.f==='name'){p.name=e.target.value;S.sample=false}
+  if(e.target.dataset.f==='color'){p.color=e.target.value;p.hue=null;row.querySelector('.sw').style.background=col(p.color).c;row.querySelector('.cal').textContent='cor padrão'}
+  savePlayers();
+});
+$('plist').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){S.players=S.players.filter(p=>p.id!=del.dataset.del);savePlayers();renderSetup();return}
+  const cal=e.target.closest('[data-cal]');if(cal)calId=+cal.dataset.cal;
+});
+$('calin').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||calId==null)return;
+  const p=S.players.find(x=>x.id===calId);if(!p)return;
+  try{const img=await loadImg(f);const h=dominantHue(img);
+    if(h==null){$('sampleNote').hidden=false;$('sampleNote').textContent='Não achei cor forte no centro da foto. Chegue mais perto da roupa e tente de novo.'}
+    else{p.hue=h;savePlayers();renderSetup();}
+  }catch(err){}
+});
+$('add').addEventListener('click',()=>{
+  const used=S.players.map(p=>p.color);const c=(COLORS.find(o=>!used.includes(o.k))||COLORS[0]).k;
+  S.players.push({id:S.nextId++,name:'Jogador '+(S.players.length+1),color:c,hue:null});savePlayers();renderSetup();
+  const last=S.players[S.players.length-1];const el=$('pn-'+last.id);el&&el.focus();
+});
+$('durs').addEventListener('click',e=>{const b=e.target.closest('[data-dur]');if(b){S.dur=+b.dataset.dur;renderSetup()}});
+$('start').addEventListener('click',()=>{
+  if(!S.players.length)return;audio();sReload();
+  S.screen='play';S.end=Date.now()+S.dur*1000;S.ammo=MAXAMMO;S.shots=0;S.hits={};
+  $('shot').hidden=true;$('ph').hidden=false;$('verdict').hidden=true;$('msg').textContent='';
+  render();startTimer();window.scrollTo(0,0);startCam();
+});
+
+/* ---------- eventos: partida ---------- */
+$('fireBtn').addEventListener('click',e=>{
+  audio();
+  if(reloading||S.ammo<=0){e.preventDefault();$('msg').textContent=reloading?'Recarregando…':'Sem munição! Toque em Recarregar.';sMiss();return}
+  sLaser();
+  if(live){e.preventDefault();liveShot()}
+});
+$('fireBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('fireBtn').click()}});
+$('cam').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||S.screen!=='play')return;
+  S.ammo=Math.max(0,S.ammo-1);S.shots++;
+  $('msg').textContent='Analisando o tiro…';
+  try{
+    const img=await loadImg(f);const res=analyze(img);const ok=res.p&&res.frac>=.15;
+    drawShot(img,res,ok);verdict(res);
+  }catch(err){$('msg').textContent='Não consegui ler a foto. Tente de novo.'}
+  renderPlay();
+});
+$('reload').addEventListener('click',()=>{
+  audio();if(reloading||S.ammo===MAXAMMO)return;reloading=true;sReload();renderPlay();
+  setTimeout(()=>{reloading=false;S.ammo=MAXAMMO;$('msg').textContent='';renderPlay()},1500);
+});
+$('stop').addEventListener('click',finish);
+$('again').addEventListener('click',()=>$('start').click());
+$('edit').addEventListener('click',()=>{stopCam();S.screen='setup';render();window.scrollTo(0,0)});
+
+/* ---------- boot ---------- */
+function boot(d){
+  if(d&&d.players){S=Object.assign(S,d)}
+  else{try{const p=JSON.parse(localStorage.getItem('foton-players')||'null');if(p&&p.length){S.players=p;S.sample=false;S.nextId=Math.max(...p.map(x=>x.id))+1}}catch(e){}}
+  render();if(S.screen==='play'){startTimer();startCam()}
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+hot?.ready?hot.ready(boot):boot(hot?.data??{});
+}
+</script>
+</body>
+</html>
