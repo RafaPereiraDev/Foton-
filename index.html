@@ -2,17 +2,23 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fóton AR">
+<meta name="theme-color" content="#22070f">
 <title>Fóton AR</title>
-<meta name="claude:search" content="Protótipo de jogo de laser tag em realidade aumentada para celular. O jogador cadastra os alvos pela cor da roupa, aperta atirar, tira uma foto com a câmera e o jogo detecta se a cor do alvo está na mira. Tem cronômetro, munição, recarga e placar, numa tela vermelho-escura com mira ciano. Parecido com Light Wars AR e laser tag.">
+<meta name="claude:search" content="Protótipo de jogo de laser tag em realidade aumentada para celular, jogado em tela cheia com o celular deitado. Uma pistola desenhada fica na tela, com botão de mirar à esquerda e de atirar à direita; um ponto branco no centro fica vermelho quando a cor da roupa do adversário está na mira. Tem munição, recarga, cronômetro e placar. Parecido com Light Wars AR, laser tag e jogos de tiro em primeira pessoa.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#22070f;--bg2:#3b0c1a;--bg3:#55142a;--ink:#f6efe6;--mut:#d4b3b9;--ac:#3ee6ff;--hit:#ffe14d}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+:root{color-scheme:dark;--bg:#22070f;--bg2:#3b0c1a;--bg3:#55142a;--ink:#f6efe6;--mut:#d4b3b9;--ac:#3ee6ff;--hit:#ffe14d;--red:#ff2d3f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.playing{overflow:hidden;position:fixed;inset:0}
 h1,h2,.big{font-family:"Chakra Petch",Rubik,sans-serif;line-height:1.05;margin:0}
-button,.btn{font:600 16px Rubik,sans-serif;min-height:44px;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--bg3);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;user-select:none;-webkit-user-select:none}
+button,.btn{font:600 16px Rubik,sans-serif;min-height:44px;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--bg3);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 input,select{font:16px Rubik,sans-serif;min-height:44px;border-radius:10px;border:1px solid #7a2a40;background:var(--bg);color:var(--ink);padding:8px 10px;width:100%}
 .wrap{max-width:720px;margin:0 auto;padding:0 16px}
@@ -31,7 +37,7 @@ input,select{font:16px Rubik,sans-serif;min-height:44px;border-radius:10px;borde
 .top svg{width:140px;height:140px;display:block}
 @media(max-width:420px){.top .wrap{grid-template-columns:minmax(0,1fr) 96px}.top svg{width:96px;height:96px}}
 </style>
-<header class="top"><div class="wrap">
+<header class="top" id="hdr"><div class="wrap">
   <div>
     <h1>Fóton AR</h1>
     <p>Laser tag com a câmera do celular. Aponte pra roupa colorida do adversário e atire.</p>
@@ -52,13 +58,15 @@ h2{font-size:28px;margin-bottom:6px}
 .pl{display:grid;gap:10px;margin-bottom:14px}
 .row{display:grid;grid-template-columns:44px minmax(0,1fr) 128px;gap:8px;align-items:center;background:var(--bg2);border-radius:14px;padding:10px}
 .sw{width:44px;height:44px;border-radius:50%;border:3px solid #fff3}
-.row .acts{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap}
+.row .acts{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row .acts .btn,.row .acts button{min-height:40px;padding:6px 12px;font-size:14px;background:var(--bg3)}
 .cal{font-size:13px;color:var(--mut)}
 .seg{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 18px}
 .seg button[aria-pressed=true]{background:var(--ac);color:#0b1a1f}
 .go{width:100%;font-size:20px;min-height:58px;background:var(--ac);color:#0b1a1f;font-family:"Chakra Petch",sans-serif}
 .sample{font-size:13px;color:var(--mut);margin:-4px 0 12px}
+.tip{background:var(--bg2);border-radius:14px;padding:12px 14px;margin-top:16px;font-size:15px;color:var(--mut)}
+.tip b{color:var(--ink)}
 </style>
 <section id="setup"><div class="wrap">
   <h2>Seus alvos</h2>
@@ -69,79 +77,110 @@ h2{font-size:28px;margin-bottom:6px}
   <h2 style="margin-top:22px;font-size:22px">Duração da partida</h2>
   <div class="seg" id="durs"></div>
   <button class="go" id="start" type="button">Começar partida</button>
+  <p class="tip">Jogue com o <b>celular deitado</b>. Pra tela cheia de verdade no iPhone, toque em <b>Compartilhar</b> no Safari e depois em <b>Adicionar à Tela de Início</b>, e abra o jogo pelo ícone.</p>
   <input class="vh" type="file" id="calin" accept="image/*" capture="environment" tabindex="-1">
 </div></section>
 
 <style>
-#play .hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.hud div{background:var(--bg2);border-radius:14px;padding:10px 12px}
-.hud small{display:block;color:var(--mut);font-size:13px}
-.hud .big{font-size:30px}
-.scope{position:relative;aspect-ratio:4/3;background:#120307;border-radius:18px;overflow:hidden;display:grid;place-items:center;border:2px solid #5a1a2c}
-.scope canvas{width:100%;height:100%;object-fit:contain;display:block}
-.scope .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:20px}
-.scope .ph svg{width:120px;height:120px;opacity:.85}
-.scope.live{aspect-ratio:3/4;max-height:68vh;width:100%}
-.scope video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.xh{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.xh .box{width:var(--bs,24%);aspect-ratio:1;border:3px solid var(--ac);border-radius:10px;box-shadow:0 0 0 2000px rgba(20,3,8,.28);position:relative}
-.xh .box::before,.xh .box::after{content:"";position:absolute;left:50%;top:50%;background:var(--ac);transform:translate(-50%,-50%)}
-.xh .box::before{width:3px;height:36%}.xh .box::after{height:3px;width:36%}
-.xh.on .box{border-color:#e8283c;animation:pulse .5s infinite alternate}
-.xh.on .box::before,.xh.on .box::after{background:#e8283c}
-.xh .lock{position:absolute;top:12px;left:12px;right:12px;text-align:center;font:700 18px "Chakra Petch",sans-serif;color:#fff;text-shadow:0 1px 4px #000}
-@keyframes pulse{to{transform:scale(1.06)}}
-.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-.flash.go{animation:fl .18s ease-out}
-@keyframes fl{from{opacity:.55}to{opacity:0}}
-.verdict{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 14px;border-radius:12px;font:700 20px "Chakra Petch",sans-serif;background:#000b;text-align:center}
+#play{position:fixed;inset:0;z-index:50;background:#0c0205;overflow:hidden;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;--gw:min(62vh,46vw)}
+#play video,#play #shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#play .noCam{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:40px 150px}
+.hudT{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;text-shadow:0 1px 4px #000;z-index:8}
+.pill{background:#0008;border-radius:10px;padding:4px 12px;font:700 20px "Chakra Petch",sans-serif;color:#fff}
+.pill small{font:500 12px Rubik,sans-serif;color:#ddd;display:block;line-height:1.1}
+.exit{pointer-events:auto;min-height:40px;padding:4px 12px;background:#0008;font-size:14px;border-radius:10px}
+.score{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.score span{background:#0008;border-radius:8px;padding:2px 8px;font:600 14px Rubik,sans-serif;color:#fff;display:flex;align-items:center;gap:6px}
+.score i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #0009;z-index:5;pointer-events:none;transition:background .08s}
+.dot.on{background:var(--red);box-shadow:0 0 0 1.5px #000a,0 0 8px var(--red)}
+.hm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:5;pointer-events:none;opacity:0}
+.hm.go{animation:hm .35s ease-out}
+@keyframes hm{0%{opacity:1;transform:scale(.7)}100%{opacity:0;transform:scale(1.25)}}
+.lockTag{position:absolute;left:50%;top:calc(50% + 14px);transform:translateX(-50%);font:700 13px "Chakra Petch",sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5;white-space:nowrap}
+.verdict{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:6px 16px;border-radius:10px;font:700 22px "Chakra Petch",sans-serif;background:#000a;color:#fff;white-space:nowrap;z-index:6;pointer-events:none}
 .verdict.ok{color:var(--hit)}
-.fire{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;margin:14px 0}
-.fire .btn{min-height:72px;font:700 26px "Chakra Petch",sans-serif;background:#e8283c;color:#fff;border-radius:16px}
-.fire .btn.off{background:#5a1a2c;color:#c08a95}
-.fire button{min-height:72px;border-radius:16px}
-.ammo{display:flex;gap:5px;margin-top:4px}
-.ammo i{width:9px;height:20px;border-radius:3px;background:var(--hit)}
-.ammo i.e{background:#5a1a2c}
+.flash{position:absolute;inset:0;background:#fff3d6;opacity:0;pointer-events:none;z-index:4}
+.flash.go{animation:fl .12s ease-out}
+@keyframes fl{from{opacity:.35}to{opacity:0}}
+.gun{position:absolute;width:var(--gw);height:var(--gw);left:calc(50% - var(--gw)/2);top:calc(50% - var(--gw)*.16);z-index:3;pointer-events:none;transition:transform .2s ease-out;transform:translate(calc(var(--gw)*.5),calc(var(--gw)*.36)) rotate(-8deg) scale(.95)}
+#play.ads .gun{transform:none}
+.gun .g{width:100%;height:100%;transform-origin:50% 90%}
+.gun.kick .g{animation:kick .14s ease-out}
+@keyframes kick{30%{transform:translateY(-5%) rotate(-3deg)}100%{transform:none}}
+.gun.rel .g{animation:rel 1.3s ease-in-out}
+@keyframes rel{25%{transform:translateY(32%) rotate(28deg)}70%{transform:translateY(32%) rotate(28deg)}100%{transform:none}}
+.gun svg{width:100%;height:100%;display:block;overflow:visible}
+.mf{opacity:0}
+.gun.kick .mf{animation:mf .09s linear}
+@keyframes mf{0%,60%{opacity:1}100%{opacity:0}}
+.ctl{position:absolute;z-index:7;border-radius:50%;font:700 15px "Chakra Petch",sans-serif;color:#fff;display:grid;place-items:center;text-align:center;line-height:1.05;padding:0}
+.aimB{left:max(22px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:96px;height:96px;background:#ffffff26;border:2px solid #fff9;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#play.ads .aimB{background:var(--ac);color:#0b1a1f;border-color:var(--ac)}
+.fireB{right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:110px;height:110px;background:#e8283ccc;border:2px solid #fff9;font-size:18px}
+.fireB:active{transform:scale(.94)}
+.relB{right:calc(max(22px,env(safe-area-inset-right)) + 24px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 124px);width:62px;height:62px;background:#0009;border:2px solid #fff6;font-size:12px}
+.ammo{background:#0008;border-radius:10px;padding:2px 12px;font:700 24px "Chakra Petch",sans-serif;color:#fff;white-space:nowrap}
+.ammo small{font-size:15px;color:#ddd}
+.ammo.low{color:var(--red)}
+.rot{position:absolute;inset:0;z-index:20;background:#22070ff2;display:none;place-items:center;text-align:center;padding:30px;font:700 24px "Chakra Petch",sans-serif}
+.rot svg{width:90px;height:90px;display:block;margin:0 auto 14px}
+@media (orientation:portrait){.rot{display:grid}}
+</style>
+<section id="play" hidden>
+  <video id="vid" playsinline muted autoplay hidden></video>
+  <canvas id="shot" hidden></canvas>
+  <div class="noCam" id="noCam" hidden><p>Câmera ao vivo indisponível aqui. Toque em <b>ATIRAR</b> pra tirar uma foto da mira.</p></div>
+  <div class="flash" id="flash"></div>
+
+  <div class="gun" id="gun"><div class="g">
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+      <g class="mf"><ellipse cx="150" cy="34" rx="46" ry="30" fill="#ffd36b" opacity=".85"/><ellipse cx="150" cy="38" rx="22" ry="15" fill="#fff6d8"/></g>
+      <path d="M104 64 Q104 56 112 56 H188 Q196 56 196 64 V138 H104Z" fill="#26292d"/>
+      <path d="M108 60 H192 V70 H108Z" fill="#3a3e44"/>
+      <path d="M112 96 h10 v34 h-10z M178 96 h10 v34 h-10z" fill="#1b1d20" opacity=".9"/>
+      <rect x="146" y="40" width="8" height="18" rx="2" fill="#1b1d20"/>
+      <circle cx="150" cy="44" r="2.6" fill="#f2f2f2"/>
+      <path d="M124 46 h18 v14 h-18z M158 46 h18 v14 h-18z" fill="#1b1d20"/>
+      <path d="M128 50 h14 v4 h-14z M158 50 h14 v4 h-14z" fill="#f2f2f2" opacity=".85"/>
+      <path d="M100 136 H200 V160 Q200 168 192 168 H108 Q100 168 100 160Z" fill="#1d1f22"/>
+      <path d="M114 164 H186 L196 300 H104Z" fill="#202225"/>
+      <path d="M86 150 Q70 170 74 230 Q78 292 116 300 H150 V176 Q128 160 104 150Z" fill="#2f342c"/>
+      <path d="M92 152 Q100 140 118 142 Q130 146 128 160 Q112 166 96 164Z" fill="#3a4036"/>
+      <path d="M214 150 Q232 172 226 232 Q222 292 184 300 H150 V176 Q172 160 196 150Z" fill="#363c33"/>
+      <path d="M200 140 Q214 136 222 150 Q222 166 204 168 Q190 164 192 150Z" fill="#424939"/>
+      <path d="M160 190 Q186 186 214 196 M158 214 Q186 210 216 220 M160 238 Q186 236 214 244" stroke="#262a23" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
+  </div></div>
+
+  <div class="dot" id="dot"></div>
+  <svg class="hm" id="hm" viewBox="0 0 34 34" aria-hidden="true"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+  <div class="lockTag" id="lock"></div>
+  <div class="verdict" id="verdict" hidden></div>
+
+  <div class="hudT">
+    <span class="pill"><small>Tempo</small><span id="time">3:00</span></span>
+    <div class="score" id="score"></div>
+    <span style="display:flex;gap:8px;align-items:center"><span class="ammo" id="ammo">15 <small>/ 15</small></span><button class="exit" type="button" id="stop">Sair</button></span>
+  </div>
+  <button class="ctl aimB" type="button" id="aimB">MIRAR</button>
+  <button class="ctl relB" type="button" id="relB">RECAR-<br>REGAR</button>
+  <button class="ctl fireB" type="button" id="fireB">ATIRAR</button>
+  <input class="vh" type="file" id="cam" accept="image/*" capture="environment" tabindex="-1">
+
+  <div class="rot"><div>
+    <svg viewBox="0 0 90 90" aria-hidden="true"><rect x="28" y="12" width="34" height="62" rx="6" fill="none" stroke="#3ee6ff" stroke-width="4"/><path d="M14 64 Q8 40 24 26 M18 22 l6 4 -2 7" stroke="#ffe14d" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+    Gire o celular pra jogar deitado
+  </div></div>
+</section>
+
+<style>
 .board{display:grid;gap:8px}
 .brow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg2);border-radius:12px;padding:10px 12px}
-.brow .dot{width:20px;height:20px;border-radius:50%}
+.brow .dot2{width:20px;height:20px;border-radius:50%}
 .brow b{font:700 22px "Chakra Petch",sans-serif}
 .brow .bar{grid-column:1/4;height:6px;background:#5a1a2c;border-radius:3px;overflow:hidden}
 .brow .bar span{display:block;height:100%;background:var(--ac)}
-.msg{min-height:24px;color:var(--hit);font-weight:500;text-align:center;margin:0 0 8px}
-.stop{margin-top:16px;width:100%;background:transparent;border:1px solid #7a2a40;color:var(--mut)}
-</style>
-<section id="play" hidden><div class="wrap">
-  <div class="hud">
-    <div><small>Tempo</small><span class="big" id="time">3:00</span></div>
-    <div><small>Munição</small><div class="ammo" id="ammo"></div></div>
-    <div><small>Acertos</small><span class="big" id="hitsTot">0</span></div>
-  </div>
-  <div class="scope" id="scope">
-    <video id="vid" playsinline muted autoplay hidden></video>
-    <canvas id="shot" hidden></canvas>
-    <div class="ph" id="ph">
-      <div>
-        <svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="40" fill="none" stroke="#3ee6ff" stroke-width="4"/><path d="M70 10v34M70 96v34M10 70h34M96 70h34" stroke="#3ee6ff" stroke-width="4" stroke-linecap="round"/></svg>
-        <p id="phText">Mire com o <b>centro da câmera</b> na roupa do adversário e tire a foto.</p>
-      </div>
-    </div>
-    <div class="xh" id="xh" hidden><span class="box"></span><span class="lock" id="lock"></span></div>
-    <div class="flash" id="flash"></div>
-    <div class="verdict" id="verdict" hidden></div>
-  </div>
-  <div class="fire">
-    <label class="btn" id="fireBtn" for="cam" role="button" tabindex="0">ATIRAR</label>
-    <button type="button" id="reload">Recarregar</button>
-  </div>
-  <input class="vh" type="file" id="cam" accept="image/*" capture="environment" tabindex="-1">
-  <p class="msg" id="msg" aria-live="polite"></p>
-  <div class="board" id="board"></div>
-  <button class="stop" type="button" id="stop">Encerrar partida</button>
-</div></section>
-
-<style>
 #end h2{font-size:clamp(32px,8vw,48px);color:var(--hit)}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
 .stats div{background:var(--bg2);border-radius:14px;padding:12px}
@@ -166,11 +205,9 @@ h2{font-size:28px;margin-bottom:6px}
 <style>
 footer{border-top:1px solid #4a1222;padding:16px 0 32px;color:var(--mut);font-size:14px}
 </style>
-<footer><div class="wrap">
-  Protótipo de teste. Quando o navegador libera a câmera, a mira fica ao vivo e o tiro é na hora; se não libera, o jogo usa uma foto por tiro. Cada celular conta os próprios acertos; no fim, comparem os placares.
+<footer id="ftr"><div class="wrap">
+  Protótipo de teste. Atirar mirando é preciso; atirar com a arma de lado espalha um pouco o tiro. Cada celular conta os próprios acertos; no fim, comparem os placares.
 </div></footer>
-
-<canvas id="work" hidden></canvas>
 
 <script>
 {
@@ -181,45 +218,54 @@ const COLORS=[
   {k:'verde',h:130,c:'#2fbf55'},{k:'azul',h:215,c:'#2a6cf0'},{k:'roxo',h:275,c:'#8a43e0'},{k:'rosa',h:325,c:'#ff4fa8'}];
 const col=k=>COLORS.find(c=>c.k===k)||COLORS[0];
 const DURS=[[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min']];
-const MAXAMMO=6;
+const MAG=15,AREA=.09,HIP=.06;
 
-let S={screen:'setup',sample:true,players:[{id:1,name:'Ana',color:'vermelho',hue:null},{id:2,name:'Beto',color:'azul',hue:null}],dur:180,end:0,ammo:MAXAMMO,shots:0,hits:{},nextId:3};
-let calId=null,reloading=false,ac=null,timer=null;
+let S={screen:'setup',sample:true,players:[{id:1,name:'Ana',color:'vermelho',hue:null},{id:2,name:'Beto',color:'azul',hue:null}],dur:180,end:0,ammo:MAG,shots:0,hits:{},nextId:3};
+let calId=null,reloading=false,ads=false,ac=null,timer=null;
 
 /* ---------- som ---------- */
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){ac=null}}
-function tone(f1,f2,dur,type,vol){
+function tone(f1,f2,dur,type,vol,delay){
   if(!ac)return;try{
-  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+(delay||0);
   o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
   o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}
 }
-const sLaser=()=>tone(1600,180,.2,'square',.12);
-const sHit=()=>{tone(660,880,.12,'triangle',.2);setTimeout(()=>tone(990,1320,.18,'triangle',.2),110)};
-const sMiss=()=>tone(160,60,.25,'sawtooth',.12);
-const sReload=()=>{tone(300,500,.08,'square',.08);setTimeout(()=>tone(500,900,.1,'square',.08),300)};
+let nb=null;
+function bang(){
+  if(!ac)return;try{
+  if(!nb){nb=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.5)}
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;
+  s.buffer=nb;f.type='lowpass';f.frequency.setValueAtTime(3200,t);f.frequency.exponentialRampToValueAtTime(300,t+.25);
+  g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.28);
+  s.connect(f);f.connect(g);g.connect(ac.destination);s.start(t);
+  tone(140,45,.15,'sine',.5)}catch(e){}
+}
+const sHit=()=>{tone(1800,1800,.05,'square',.12,.06);tone(2400,2400,.06,'square',.1,.11)};
+const sDry=()=>tone(900,700,.04,'square',.12);
+const sReload=()=>{tone(260,200,.06,'square',.14,.15);tone(500,420,.05,'square',.14,.75);tone(700,1100,.08,'square',.16,1.1)};
 
 /* ---------- cor ---------- */
 function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
   if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}
   return [h,mx?d/mx:0,mx]}
 const hd=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
-const work=$('work'),wctx=work.getContext('2d',{willReadFrequently:true});
+const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
 
 async function loadImg(file){
   const url=URL.createObjectURL(file);const img=new Image();img.src=url;
   try{await img.decode()}catch(e){await new Promise((res,rej)=>{img.onload=res;img.onerror=rej})}
   return img;
 }
-function centerPixels(img){
+function centerPixels(img,frac){
   const W=320,H=Math.max(1,Math.round(img.naturalHeight/img.naturalWidth*W));
   work.width=W;work.height=H;wctx.drawImage(img,0,0,W,H);
-  const s=Math.round(Math.min(W,H)*.24),x0=(W-s)>>1,y0=(H-s)>>1;
-  return {d:wctx.getImageData(x0,y0,s,s).data,W,H,box:[x0,y0,s]};
+  const s=Math.max(4,Math.round(Math.min(W,H)*frac)),x0=(W-s)>>1,y0=(H-s)>>1;
+  return wctx.getImageData(x0,y0,s,s).data;
 }
 function dominantHue(img){
-  const {d}=centerPixels(img);const bins=new Array(36).fill(0);let sat=0,n=0;
+  const d=centerPixels(img,.24);const bins=new Array(36).fill(0);let sat=0,n=0;
   for(let i=0;i<d.length;i+=4){n++;const [h,s,v]=hsv(d[i],d[i+1],d[i+2]);if(s<.35||v<.2)continue;sat++;bins[Math.floor(h/10)%36]++}
   if(sat<n*.12)return null;
   let bi=0;bins.forEach((c,i)=>{if(c>bins[bi])bi=i});
@@ -233,79 +279,87 @@ function scan(d){
   let bj=-1,bf=0;cnt.forEach((c,j)=>{const f=c/n;if(f>bf){bf=f;bj=j}});
   return {p:bj>=0?T[bj].p:null,frac:bf};
 }
-function analyze(img){const {d,W,H,box}=centerPixels(img);return Object.assign(scan(d),{W,H,box})}
 
 /* ---------- câmera ao vivo ---------- */
-let stream=null,live=false,loopT=0,lockP=null,cool=0;
-const vid=$('vid'),lctx=(()=>{const c=document.createElement('canvas');c.width=c.height=64;return c.getContext('2d',{willReadFrequently:true})})();
-const BOX=.24;
+let stream=null,live=false,loopT=0,cool=0;
+const vid=$('vid'),lc=document.createElement('canvas');lc.width=lc.height=40;
+const lctx=lc.getContext('2d',{willReadFrequently:true});
 async function startCam(){
-  stopCam();live=false;
+  stopCam();
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw 0;
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
     vid.srcObject=stream;await vid.play();live=true;
   }catch(e){live=false;stream=null}
-  setMode();
-  if(live)loop();
+  vid.hidden=!live;$('noCam').hidden=live||!$('shot').hidden;
+  if(live)loopT=requestAnimationFrame(loop);
 }
 function stopCam(){try{stream?.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;live=false;cancelAnimationFrame(loopT)}
-function setMode(){
-  $('scope').classList.toggle('live',live);vid.hidden=!live;$('xh').hidden=!live;
-  $('ph').hidden=live||!$('shot').hidden;$('shot').hidden=live||$('shot').hidden;
-  if(live)$('fireBtn').removeAttribute('for');else $('fireBtn').setAttribute('for','cam');
-}
-function crop(){
+function crop(ox,oy){
   const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return null;
-  const r=$('scope').getBoundingClientRect(),sc=Math.max(r.width/vw,r.height/vh);
-  const s=BOX*Math.min(r.width,r.height)/sc;
-  $('xh').style.setProperty('--bs',(BOX*Math.min(r.width,r.height))+'px');
-  lctx.drawImage(vid,(vw-s)/2,(vh-s)/2,s,s,0,0,64,64);
-  return lctx.getImageData(0,0,64,64).data;
+  const r=$('play').getBoundingClientRect(),sc=Math.max(r.width/vw,r.height/vh);
+  const m=Math.min(r.width,r.height),s=AREA*m/sc;
+  const cx=vw/2+(ox||0)*m/sc,cy=vh/2+(oy||0)*m/sc;
+  lctx.drawImage(vid,cx-s/2,cy-s/2,s,s,0,0,40,40);
+  return lctx.getImageData(0,0,40,40).data;
 }
-let last=0;
+let lastT=0;
 function loop(t){
   loopT=requestAnimationFrame(loop);
-  if(!live||S.screen!=='play'||t-last<110)return;last=t;
+  if(!live||S.screen!=='play'||t-lastT<100)return;lastT=t;
   const d=crop();if(!d)return;const r=scan(d);
-  lockP=r.p&&r.frac>=.15?r.p:null;
-  $('xh').classList.toggle('on',!!lockP);
-  $('lock').textContent=lockP?'ALVO: '+lockP.name:'';
-}
-function liveShot(){
-  const now=Date.now();if(now<cool)return;cool=now+350;
-  const d=crop();if(!d)return;
-  S.ammo=Math.max(0,S.ammo-1);S.shots++;
-  const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
-  const r=scan(d);verdict(r);renderPlay();
-}
-let vT=0;
-function verdict(r){
-  const ok=r.p&&r.frac>=.15,v=$('verdict');v.hidden=false;v.classList.toggle('ok',!!ok);
-  if(ok){S.hits[r.p.id]=(S.hits[r.p.id]||0)+1;v.textContent='ACERTOU '+r.p.name.toUpperCase()+'!';$('msg').textContent='';sHit()}
-  else if(r.p&&r.frac>=.06){v.textContent='De raspão em '+r.p.name+'. Mire no meio!';$('msg').textContent='';sMiss()}
-  else{v.textContent='Errou';$('msg').textContent='Nenhuma cor de alvo no centro da mira.';sMiss()}
-  if(live){clearTimeout(vT);vT=setTimeout(()=>v.hidden=true,1100)}
-  return ok;
+  const on=r.p&&r.frac>=.2;
+  $('dot').classList.toggle('on',!!on);
+  $('lock').textContent=on&&ads?r.p.name:'';
 }
 
-/* ---------- desenho ---------- */
-function drawShot(img,res,ok){
+/* ---------- tiro ---------- */
+let vT=0;
+function verdict(r){
+  const ok=r.p&&r.frac>=.2,v=$('verdict');
+  clearTimeout(vT);
+  if(ok){
+    S.hits[r.p.id]=(S.hits[r.p.id]||0)+1;
+    v.textContent='ACERTOU '+r.p.name.toUpperCase()+'!';v.classList.add('ok');v.hidden=false;
+    const hm=$('hm');hm.classList.remove('go');void hm.getBoundingClientRect();hm.classList.add('go');sHit();
+  }else if(r.p&&r.frac>=.07){v.textContent='De raspão em '+r.p.name;v.classList.remove('ok');v.hidden=false}
+  else v.hidden=true;
+  vT=setTimeout(()=>v.hidden=true,900);
+}
+function anim(cls){const g=$('gun');g.classList.remove(cls);void g.getBoundingClientRect();g.classList.add(cls)}
+function fire(){
+  audio();
+  if(S.screen!=='play'||reloading)return;
+  if(S.ammo<=0){sDry();reload();return}
+  const now=Date.now();if(now<cool)return;cool=now+170;
+  S.ammo--;S.shots++;bang();anim('kick');
+  if(!live){renderHud();$('cam').click();return}
+  const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+  const sp=ads?0:HIP,ox=(Math.random()*2-1)*sp,oy=(Math.random()*2-1)*sp;
+  const d=crop(ox,oy);if(d)verdict(scan(d));
+  renderHud();
+  if(S.ammo===0)setTimeout(reload,250);
+}
+function reload(){
+  if(reloading||S.ammo===MAG||S.screen!=='play')return;
+  reloading=true;audio();sReload();anim('rel');renderHud();
+  setTimeout(()=>{reloading=false;S.ammo=MAG;$('gun').classList.remove('rel');renderHud()},1300);
+}
+function setAds(v){ads=v;$('play').classList.toggle('ads',ads);if(!ads)$('lock').textContent=''}
+
+/* ---------- modo foto ---------- */
+function drawShot(img){
   const c=$('shot'),ctx=c.getContext('2d');
-  const W=Math.min(900,img.naturalWidth),H=Math.round(img.naturalHeight/img.naturalWidth*W);
-  c.width=W;c.height=H;ctx.drawImage(img,0,0,W,H);
-  const k=W/res.W,[x0,y0,s]=res.box.map(v=>v*k);
-  ctx.fillStyle='rgba(20,3,8,.45)';
-  ctx.fillRect(0,0,W,y0);ctx.fillRect(0,y0+s,W,H-y0-s);ctx.fillRect(0,y0,x0,s);ctx.fillRect(x0+s,y0,W-x0-s,s);
-  ctx.strokeStyle=ok?'#ffe14d':'#3ee6ff';ctx.lineWidth=Math.max(3,W/160);
-  ctx.strokeRect(x0,y0,s,s);
-  const cx=x0+s/2,cy=y0+s/2,r=s*.18;
-  ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
-  c.hidden=false;$('ph').hidden=true;
+  const W=Math.min(1200,img.naturalWidth),H=Math.round(img.naturalHeight/img.naturalWidth*W);
+  c.width=W;c.height=H;ctx.drawImage(img,0,0,W,H);c.hidden=false;$('noCam').hidden=true;
 }
 
 /* ---------- telas ---------- */
-function show(){['setup','play','end'].forEach(id=>$(id).hidden=S.screen!==id);}
+function show(){
+  const p=S.screen==='play';
+  $('setup').hidden=S.screen!=='setup';$('end').hidden=S.screen!=='end';$('play').hidden=!p;
+  $('hdr').hidden=p;$('ftr').hidden=p;document.body.classList.toggle('playing',p);
+}
 function renderSetup(){
   $('plist').innerHTML=S.players.map(p=>{const c=col(p.color);return `
   <div class="row" data-id="${p.id}">
@@ -324,18 +378,9 @@ function renderSetup(){
 }
 function savePlayers(){try{localStorage.setItem('foton-players',JSON.stringify(S.players))}catch(e){}}
 function totalHits(){return Object.values(S.hits).reduce((a,b)=>a+b,0)}
-function boardHTML(){
-  const mx=Math.max(1,...S.players.map(p=>S.hits[p.id]||0));
-  return [...S.players].sort((a,b)=>(S.hits[b.id]||0)-(S.hits[a.id]||0)).map(p=>{const h=S.hits[p.id]||0;return `
-  <div class="brow"><span class="dot" style="background:${col(p.color).c}"></span><span>${esc(p.name)}</span><b>${h}</b>
-  <div class="bar"><span style="width:${h/mx*100}%"></span></div></div>`}).join('');
-}
-function renderPlay(){
-  $('ammo').innerHTML=Array.from({length:MAXAMMO},(_,i)=>`<i class="${i<S.ammo?'':'e'}"></i>`).join('');
-  $('hitsTot').textContent=totalHits();
-  $('board').innerHTML=boardHTML();
-  $('fireBtn').classList.toggle('off',S.ammo<=0||reloading);
-  $('fireBtn').textContent=reloading?'RECARREGANDO…':S.ammo<=0?'SEM MUNIÇÃO':'ATIRAR';
+function renderHud(){
+  const a=$('ammo');a.innerHTML=(reloading?'…':S.ammo)+' <small>/ '+MAG+'</small>';a.classList.toggle('low',!reloading&&S.ammo<=3);
+  $('score').innerHTML=S.players.map(p=>`<span><i style="background:${col(p.color).c}"></i>${esc(p.name)} ${S.hits[p.id]||0}</span>`).join('');
   tickTime();
 }
 function renderEnd(){
@@ -343,9 +388,12 @@ function renderEnd(){
   $('eHits').textContent=t;
   $('eAcc').textContent=(S.shots?Math.round(t/S.shots*100):0)+'%';
   $('endTitle').textContent=t?'Fim de jogo!':'Fim de jogo';
-  $('eBoard').innerHTML=boardHTML();
+  const mx=Math.max(1,...S.players.map(p=>S.hits[p.id]||0));
+  $('eBoard').innerHTML=[...S.players].sort((a,b)=>(S.hits[b.id]||0)-(S.hits[a.id]||0)).map(p=>{const h=S.hits[p.id]||0;return `
+  <div class="brow"><span class="dot2" style="background:${col(p.color).c}"></span><span>${esc(p.name)}</span><b>${h}</b>
+  <div class="bar"><span style="width:${h/mx*100}%"></span></div></div>`}).join('');
 }
-function render(){show();if(S.screen==='setup')renderSetup();if(S.screen==='play')renderPlay();if(S.screen==='end')renderEnd()}
+function render(){show();if(S.screen==='setup')renderSetup();if(S.screen==='play')renderHud();if(S.screen==='end')renderEnd()}
 
 function tickTime(){
   const left=Math.max(0,Math.ceil((S.end-Date.now())/1000));
@@ -353,7 +401,8 @@ function tickTime(){
   if(S.screen==='play'&&left<=0)finish();
 }
 function startTimer(){clearInterval(timer);timer=setInterval(()=>{if(S.screen==='play')tickTime()},250)}
-function finish(){stopCam();S.screen='end';clearInterval(timer);tone(880,220,.6,'triangle',.18);render()}
+function exitFs(){try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
+function finish(){stopCam();exitFs();setAds(false);S.screen='end';clearInterval(timer);tone(880,220,.6,'triangle',.18);render();window.scrollTo(0,0)}
 
 /* ---------- eventos: configuração ---------- */
 $('plist').addEventListener('input',e=>{
@@ -382,37 +431,32 @@ $('add').addEventListener('click',()=>{
 });
 $('durs').addEventListener('click',e=>{const b=e.target.closest('[data-dur]');if(b){S.dur=+b.dataset.dur;renderSetup()}});
 $('start').addEventListener('click',()=>{
-  if(!S.players.length)return;audio();sReload();
-  S.screen='play';S.end=Date.now()+S.dur*1000;S.ammo=MAXAMMO;S.shots=0;S.hits={};
-  $('shot').hidden=true;$('ph').hidden=false;$('verdict').hidden=true;$('msg').textContent='';
-  render();startTimer();window.scrollTo(0,0);startCam();
+  if(!S.players.length)return;audio();
+  try{const r=document.documentElement.requestFullscreen?.();r&&r.catch&&r.catch(()=>{})}catch(e){}
+  try{const o=screen.orientation?.lock?.('landscape');o&&o.catch&&o.catch(()=>{})}catch(e){}
+  S.screen='play';S.end=Date.now()+S.dur*1000;S.ammo=MAG;S.shots=0;S.hits={};reloading=false;
+  $('shot').hidden=true;$('verdict').hidden=true;setAds(false);
+  render();startTimer();startCam();
 });
 
 /* ---------- eventos: partida ---------- */
-$('fireBtn').addEventListener('click',e=>{
-  audio();
-  if(reloading||S.ammo<=0){e.preventDefault();$('msg').textContent=reloading?'Recarregando…':'Sem munição! Toque em Recarregar.';sMiss();return}
-  sLaser();
-  if(live){e.preventDefault();liveShot()}
-});
-$('fireBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('fireBtn').click()}});
+const press=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();fn()});
+press($('fireB'),fire);
+press($('aimB'),()=>{audio();setAds(!ads);tone(400,300,.04,'square',.06)});
+press($('relB'),reload);
+document.addEventListener('keydown',e=>{if(S.screen!=='play')return;
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();fire()}
+  if(e.key==='r'||e.key==='R')reload();
+  if(e.key==='m'||e.key==='M')setAds(!ads)});
 $('cam').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||S.screen!=='play')return;
-  S.ammo=Math.max(0,S.ammo-1);S.shots++;
-  $('msg').textContent='Analisando o tiro…';
-  try{
-    const img=await loadImg(f);const res=analyze(img);const ok=res.p&&res.frac>=.15;
-    drawShot(img,res,ok);verdict(res);
-  }catch(err){$('msg').textContent='Não consegui ler a foto. Tente de novo.'}
-  renderPlay();
-});
-$('reload').addEventListener('click',()=>{
-  audio();if(reloading||S.ammo===MAXAMMO)return;reloading=true;sReload();renderPlay();
-  setTimeout(()=>{reloading=false;S.ammo=MAXAMMO;$('msg').textContent='';renderPlay()},1500);
+  try{const img=await loadImg(f);drawShot(img);verdict(scan(centerPixels(img,AREA)))}catch(err){}
+  renderHud();
 });
 $('stop').addEventListener('click',finish);
 $('again').addEventListener('click',()=>$('start').click());
 $('edit').addEventListener('click',()=>{stopCam();S.screen='setup';render();window.scrollTo(0,0)});
+$('play').addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- boot ---------- */
 function boot(d){
