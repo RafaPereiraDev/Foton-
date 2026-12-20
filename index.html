@@ -245,10 +245,11 @@ h2{font-size:28px;margin-bottom:6px}
 footer{border-top:1px solid #4a1222;padding:16px 0 32px;color:var(--mut);font-size:14px}
 </style>
 <footer id="ftr"><div class="wrap">
-  Protótipo de teste. Atirar mirando é preciso; atirar com a arma de lado espalha um pouco o tiro. Cada celular conta os próprios acertos; no fim, comparem os placares.
+  Protótipo de teste. Atirar mirando é preciso; atirar com a arma de lado espalha um pouco o tiro. Cada celular conta os próprios acertos; no fim, comparem os placares. Modelo das mãos: WebXR Input Profiles (W3C, licença W3C Software).
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -482,6 +483,7 @@ const G3D=(()=>{
   function seam(p,d,r){const t=new T.Mesh(new T.TorusGeometry(r*1.01,.00065,6,24),mSeam);t.position.copy(p);t.quaternion.setFromUnitVectors(V(0,0,1),d);cur.add(t)}
   function digit(pts,r0,r1,pad){finger(pts,r0,r1,mGlove,pad);
     for(let i=1;i<pts.length-1;i++){const k=i/(pts.length-1);seam(pts[i],pts[i+1].clone().sub(pts[i-1]).normalize(),r0+(r1-r0)*k)}}
+  const rh=new T.Group();gun.add(rh);cur=rh;
   // mão forte (direita): ossos da mão sob a luva, nós com reforço, polegar e indicador no gatilho
   const wR=V(.016,-.104,.044);
   blob(.016,-.07,.02,.017,.034,.016,mGlove,gun,-.38,.4,0);
@@ -491,7 +493,7 @@ const G3D=(()=>{
   blob(.004,-.033,.007,.013,.011,.016,mGlove,gun,-.2,.2,0);
   digit([V(-.011,-.033,-.001),V(-.0155,-.028,-.03),V(-.0175,-.0255,-.05),V(-.018,-.025,-.061)],.0088,.0072,V(-.0055,.0035,0));
   digit([V(.019,-.034,-.026),V(.012,-.036,-.049),V(.005,-.038,-.061),V(.0008,-.041,-.067)],.0078,.0066);
-  const sup=new T.Group();gun.add(sup);cur=sup;
+  const sup=new T.Group();gun.add(sup);const supH=new T.Group();sup.add(supH);cur=supH;
   // mão de apoio (esquerda): palma fina, polegar por baixo, quatro dedos separados envolvendo
   const wL=V(-.036,-.102,.03);
   blob(-.03,-.074,-.008,.012,.033,.024,mGlove,sup,-.33,-.15,0);
@@ -511,6 +513,53 @@ const G3D=(()=>{
   limb(V(-.042,-.116,.056),V(-.13,-.27,.33),.025,mSleeve,sup,.022);
 
   gun.traverse(o=>{if(o.isMesh&&!o.isSprite){o.castShadow=true;o.receiveShadow=true}});
+
+  /* mãos de verdade (modelo 3D com articulações) */
+  const CH=[['thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip']].concat(['index','middle','ring','pinky'].map(f=>[f+'-finger-metacarpal',f+'-finger-phalanx-proximal',f+'-finger-phalanx-intermediate',f+'-finger-phalanx-distal',f+'-finger-tip']));
+  function bonesOf(h){const B={};h.traverse(o=>{if(o.isBone)B[o.name]=o});return B}
+  function poseHand(h,P){const B=bonesOf(h);
+    if(!h.userData.rest){h.userData.rest={};for(const n in B)h.userData.rest[n]={p:B[n].position.clone(),q:B[n].quaternion.clone()}}
+    const RS=h.userData.rest;
+    for(const ch of CH){let pq=null,pp=null;
+      for(let i=0;i<ch.length;i++){const n=ch[i],r=RS[n];if(!r||!B[n])break;let q,p;
+        if(i===0){p=r.p.clone();q=r.q.clone()}
+        else{const pr=RS[ch[i-1]],inv=pr.q.clone().invert();
+          const lp=r.p.clone().sub(pr.p).applyQuaternion(inv),lq=inv.clone().multiply(r.q);
+          p=lp.applyQuaternion(pq).add(pp);q=pq.clone().multiply(lq)}
+        const e=P[n];if(e)q.multiply(new T.Quaternion().setFromEuler(new T.Euler(e[0],e[1],e[2])));
+        B[n].position.copy(p);B[n].quaternion.copy(q);pp=p;pq=q}}}
+  function placeHand(h,W,K,up,s){
+    h.updateMatrixWorld(true);const B=bonesOf(h),wp=n=>B[n].getWorldPosition(new T.Vector3());
+    const Wm=wp('wrist'),Km=wp('middle-finger-phalanx-proximal'),fm=Km.clone().sub(Wm).normalize();
+    const tm=wp('index-finger-phalanx-proximal').sub(wp('pinky-finger-phalanx-proximal'));tm.sub(fm.clone().multiplyScalar(tm.dot(fm))).normalize();
+    const fg=K.clone().sub(W).normalize(),tg=up.clone();tg.sub(fg.clone().multiplyScalar(tg.dot(fg))).normalize();
+    const Mm=new T.Matrix4().makeBasis(fm,tm,fm.clone().cross(tm)),Mg=new T.Matrix4().makeBasis(fg,tg,fg.clone().cross(tg));
+    const q=new T.Quaternion().setFromRotationMatrix(Mg.multiply(Mm.clone().transpose()));
+    h.quaternion.copy(q);h.scale.setScalar(s);h.position.copy(W).sub(Wm.clone().multiplyScalar(s).applyQuaternion(q));
+  }
+  const gloveM=new T.MeshStandardMaterial({color:new T.Color(0x34382f).convertSRGBToLinear(),roughness:.82,metalness:0,skinning:true,envMapIntensity:.5});
+  const HANDS=window.FOTON_HANDS||{};
+  const PR={'index-finger-phalanx-proximal':[-.55,0,0],'index-finger-phalanx-intermediate':[-.95,0,0],'index-finger-phalanx-distal':[-.35,0,0],
+    'middle-finger-phalanx-proximal':[-1.35,0,0],'middle-finger-phalanx-intermediate':[-1.45,0,0],'middle-finger-phalanx-distal':[-.6,0,0],
+    'ring-finger-phalanx-proximal':[-1.4,0,0],'ring-finger-phalanx-intermediate':[-1.45,0,0],'ring-finger-phalanx-distal':[-.6,0,0],
+    'pinky-finger-phalanx-proximal':[-1.45,0,0],'pinky-finger-phalanx-intermediate':[-1.4,0,0],'pinky-finger-phalanx-distal':[-.6,0,0],
+    'thumb-metacarpal':[-.7,0,0],'thumb-phalanx-proximal':[-.15,0,0],'thumb-phalanx-distal':[-.1,0,0]};
+  const PL={'index-finger-phalanx-proximal':[-1.25,0,0],'index-finger-phalanx-intermediate':[-1.3,0,0],'index-finger-phalanx-distal':[-.55,0,0],
+    'middle-finger-phalanx-proximal':[-1.3,0,0],'middle-finger-phalanx-intermediate':[-1.35,0,0],'middle-finger-phalanx-distal':[-.55,0,0],
+    'ring-finger-phalanx-proximal':[-1.35,0,0],'ring-finger-phalanx-intermediate':[-1.35,0,0],'ring-finger-phalanx-distal':[-.55,0,0],
+    'pinky-finger-phalanx-proximal':[-1.4,0,0],'pinky-finger-phalanx-intermediate':[-1.3,0,0],'pinky-finger-phalanx-distal':[-.55,0,0],
+    'thumb-metacarpal':[-.7,0,0],'thumb-phalanx-proximal':[-.15,0,0],'thumb-phalanx-distal':[-.1,0,0]};
+  Object.assign(PR,HANDS.TR||{});Object.assign(PL,HANDS.TL||{});
+  const CFG=Object.assign({rW:[.016,-.1,.042],rK:[.02,-.058,-.03],rU:[0,1,0],rS:.85,lW:[-.036,-.1,.03],lK:[-.03,-.066,-.045],lU:[.2,1,-.3],lS:.85,PR,PL},HANDS);
+  function loadHands(){
+    if(!T.GLTFLoader)return;const L=new T.GLTFLoader();let n=0;
+    const prep=(g,grp,W,K,U,S,P,old)=>{const h=g.scene;
+      h.traverse(o=>{if(o.isMesh){o.material=gloveM;o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true}});
+      poseHand(h,P);placeHand(h,V(...W),V(...K),V(...U),S);grp.add(h);old.visible=false};
+    L.load('hand_r.glb',g=>prep(g,gun,CFG.rW,CFG.rK,CFG.rU,CFG.rS,CFG.PR,rh),undefined,()=>{});
+    L.load('hand_l.glb',g=>prep(g,sup,CFG.lW,CFG.lK,CFG.lU,CFG.lS,CFG.PL,supH),undefined,()=>{});
+  }
+  loadHands();
   /* poses */
   const HIP={p:V(.075,-.062,-.27),r:V(.04,.06,.02)},ADS={p:V(0,-.0222,-.27),r:V(0,0,0)};
   let aim=0,aimT=0,kick=0,slideT=9,relT=9,last=performance.now(),run=false,raf=0;
