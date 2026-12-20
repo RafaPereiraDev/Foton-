@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Fóton AR">
 <meta name="theme-color" content="#22070f">
 <title>Fóton AR</title>
-<meta name="claude:search" content="Protótipo de jogo de laser tag em realidade aumentada para celular, jogado em tela cheia com o celular deitado. Uma pistola desenhada fica na tela, com botão de mirar à esquerda e de atirar à direita; um ponto branco no centro fica vermelho quando a cor da roupa do adversário está na mira. Tem munição, recarga, cronômetro e placar. Parecido com Light Wars AR, laser tag e jogos de tiro em primeira pessoa.">
+<meta name="claude:search" content="Protótipo de jogo de laser tag em realidade aumentada para celular, jogado em tela cheia com o celular deitado. Uma pistola 3D com mãos de luva fica na tela, com botão de mirar à esquerda e de atirar à direita; um ponto branco no centro fica vermelho quando a cor da roupa do adversário está na mira. Tem munição, recarga, cronômetro e placar. Parecido com Light Wars AR, laser tag e jogos de tiro em primeira pessoa.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -92,9 +92,9 @@ h2{font-size:28px;margin-bottom:6px}
 .score{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .score span{background:#0008;border-radius:8px;padding:2px 8px;font:600 14px Rubik,sans-serif;color:#fff;display:flex;align-items:center;gap:6px}
 .score i{width:10px;height:10px;border-radius:50%;display:inline-block}
-.dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0008;z-index:5;pointer-events:none;transition:background .08s}
-.dot.on{background:var(--red);box-shadow:0 0 0 1px #0009,0 0 5px var(--red)}
-.hm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;z-index:5;pointer-events:none;opacity:0}
+.dot{position:absolute;left:50%;top:50%;width:2.5px;height:2.5px;margin:-1.25px 0 0 -1.25px;border-radius:50%;background:#fff;box-shadow:0 0 0 .75px #0009;z-index:5;pointer-events:none;transition:background .08s}
+.dot.on{background:var(--red);box-shadow:0 0 0 .75px #0009,0 0 4px var(--red)}
+.hm{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;z-index:5;pointer-events:none;opacity:0}
 .hm.go{animation:hm .35s ease-out}
 @keyframes hm{0%{opacity:1;transform:scale(.7)}100%{opacity:0;transform:scale(1.25)}}
 .lockTag{position:absolute;left:50%;top:calc(50% + 10px);transform:translateX(-50%);font:700 12px "Chakra Petch",sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5;white-space:nowrap}
@@ -103,6 +103,8 @@ h2{font-size:28px;margin-bottom:6px}
 .flash{position:absolute;inset:0;background:#fff3d6;opacity:0;pointer-events:none;z-index:4}
 .flash.go{animation:fl .12s ease-out}
 @keyframes fl{from{opacity:.35}to{opacity:0}}
+#g3d{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+#play.has3d .gun{display:none}
 .gun{position:absolute;width:var(--gw);height:var(--gw);left:calc(50% - var(--gw)/2);top:calc(50% - var(--gw)*.14);z-index:3;pointer-events:none;transition:transform .2s ease-out;transform:translate(calc(var(--gw)*.5),calc(var(--gw)*.36)) rotate(-8deg) scale(.95)}
 #play.ads .gun{transform:none}
 .gun .g{width:100%;height:100%;transform-origin:50% 90%}
@@ -133,6 +135,7 @@ h2{font-size:28px;margin-bottom:6px}
   <div class="noCam" id="noCam" hidden><p>Câmera ao vivo indisponível aqui. Toque em <b>ATIRAR</b> pra tirar uma foto da mira.</p></div>
   <div class="flash" id="flash"></div>
 
+  <canvas id="g3d"></canvas>
   <div class="gun" id="gun"><div class="g">
     <svg viewBox="0 0 300 300" aria-hidden="true">
       <defs>
@@ -244,6 +247,7 @@ footer{border-top:1px solid #4a1222;padding:16px 0 32px;color:var(--mut);font-si
   Protótipo de teste. Atirar mirando é preciso; atirar com a arma de lado espalha um pouco o tiro. Cada celular conta os próprios acertos; no fim, comparem os placares.
 </div></footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -348,6 +352,171 @@ function loop(t){
   $('lock').textContent=on&&ads?r.p.name:'';
 }
 
+/* ---------- arma 3D ---------- */
+const G3D=(()=>{
+  if(!window.THREE)return null;
+  const T=THREE,cv=$('g3d');let R;
+  try{R=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true,powerPreference:'high-performance'})}catch(e){return null}
+  R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));R.outputEncoding=T.sRGBEncoding;
+  R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.0;
+  const sc=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.005,10);
+  const V=(x,y,z)=>new T.Vector3(x,y,z);
+
+  /* ambiente pra reflexo do metal */
+  const pm=new T.PMREMGenerator(R),es=new T.Scene();
+  es.add(new T.Mesh(new T.BoxGeometry(10,10,10),new T.MeshBasicMaterial({color:0x5d636c,side:T.BackSide})));
+  const lp=(c,x,y,z,w,h)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
+  lp(0xffffff,0,4.6,0,7,3);lp(0xcfe0ff,-4.6,1.2,-1.5,3,4);lp(0xffe4c4,4.6,1.6,1.5,3,3);lp(0x9aa3ad,0,1,4.6,5,2);
+  const fl0=new T.Mesh(new T.PlaneGeometry(10,10),new T.MeshBasicMaterial({color:0x2b2620,side:T.DoubleSide}));fl0.rotation.x=-Math.PI/2;fl0.position.y=-4.9;es.add(fl0);
+  sc.environment=pm.fromScene(es,.03).texture;
+  sc.add(new T.HemisphereLight(0xe4ecff,0x3b3129,.55));
+  const key=new T.DirectionalLight(0xfff4e6,1.7);key.position.set(.7,1.1,.9);sc.add(key);
+  const rim=new T.DirectionalLight(0xbcd4ff,.9);rim.position.set(-1,.6,-1.2);sc.add(rim);
+
+  /* texturas de relevo */
+  function noise(n,d,base){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,128,128);
+    for(let i=0;i<n;i++){const v=100+Math.random()*56|0;x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.random()*128,Math.random()*128,d,d)}
+    const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t}
+  const gB=noise(3000,2,'#808080');gB.repeat.set(4,4);
+  const hB=noise(5000,1.5,'#808080');hB.repeat.set(6,6);
+  const M=(o)=>{const m=new T.MeshStandardMaterial(o);m.color.convertSRGBToLinear();m.envMapIntensity=.55;if(m.bumpScale)m.bumpScale=o.bumpScale;return m};
+  const mSlide=M({color:0x2b2e33,metalness:.8,roughness:.34});
+  const mSlide2=M({color:0x3a3e45,metalness:.8,roughness:.3});
+  const mDark=M({color:0x0f1012,metalness:.4,roughness:.55});
+  const mPoly=M({color:0x1e1f21,metalness:.05,roughness:.72});
+  const mGrip=M({color:0x1e1f21,metalness:.05,roughness:.92,bumpMap:gB,bumpScale:.04});
+  const mWhite=new T.MeshBasicMaterial({color:0xf2f2f2,toneMapped:false});
+  const mGlove=M({color:0x3d4137,roughness:.9,metalness:0,bumpMap:hB,bumpScale:.025});
+  const mPad=M({color:0x24261f,roughness:.8,metalness:0,bumpMap:hB,bumpScale:.035});
+  const mSleeve=M({color:0x2b2d31,roughness:.97,metalness:0,bumpMap:hB,bumpScale:.02});
+
+  const rig=new T.Group();sc.add(rig);const gun=new T.Group();rig.add(gun);
+  const slide=new T.Group();gun.add(slide);
+  const box=(w,h,d,m,x,y,z,p,rx)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;(p||gun).add(o);return o};
+  function limb(a,b,r,m,p,r2){const d=b.clone().sub(a),L=d.length(),g=new T.Group();r2=r2||r;
+    g.add(new T.Mesh(new T.CylinderGeometry(r2,r,L,18,1,true),m));
+    const s1=new T.Mesh(new T.SphereGeometry(r2,18,12),m);s1.position.y=L/2;g.add(s1);
+    const s2=new T.Mesh(new T.SphereGeometry(r,18,12),m);s2.position.y=-L/2;g.add(s2);
+    g.position.copy(a).add(b).multiplyScalar(.5);g.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());(p||gun).add(g);return g}
+  function blob(x,y,z,sx,sy,sz,m,p,rx,ry,rz){const o=new T.Mesh(new T.SphereGeometry(1,28,20),m);o.scale.set(sx,sy,sz);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);(p||gun).add(o);return o}
+  function rrect(w,h,r,cy){const s=new T.Shape(),x=-w/2,y=-h/2+(cy||0);
+    s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+
+  /* ferrolho */
+  const sh=new T.Shape();sh.moveTo(-.013,-.012);sh.lineTo(.013,-.012);sh.lineTo(.013,.0125);sh.lineTo(.0092,.018);sh.lineTo(-.0092,.018);sh.lineTo(-.013,.0125);sh.lineTo(-.013,-.012);
+  const sg=new T.ExtrudeGeometry(sh,{depth:.184,bevelEnabled:true,bevelSize:.0009,bevelThickness:.0012,bevelSegments:3,curveSegments:4});sg.translate(0,0,-.184);
+  slide.add(new T.Mesh(sg,mSlide));
+  for(let i=0;i<8;i++){const z=-.006-i*.0034;box(.0011,.019,.0015,mDark,.0136,.0005,z,slide);box(.0011,.019,.0015,mDark,-.0136,.0005,z,slide)}
+  box(.0095,.0016,.036,mDark,.0034,.0183,-.068,slide);
+  box(.0078,.0016,.03,mSlide2,.0034,.0187,-.066,slide);
+  box(.017,.019,.0012,mSlide2,0,.0005,.0017,slide);
+  box(.0028,.009,.0012,mDark,0,-.001,.0024,slide);
+  /* alça de mira em U */
+  box(.0074,.0068,.0072,mDark,-.0058,.0213,-.008,slide);
+  box(.0074,.0068,.0072,mDark,.0058,.0213,-.008,slide);
+  box(.0222,.0028,.0072,mDark,0,.0186,-.008,slide);
+  box(.0006,.0042,.0004,mWhite,-.0021,.0225,-.0042,slide);
+  box(.0006,.0042,.0004,mWhite,.0021,.0225,-.0042,slide);
+  box(.0048,.0006,.0004,mWhite,0,.0203,-.0042,slide);
+  /* massa de mira com ponto branco */
+  box(.0032,.0058,.0058,mDark,0,.0205,-.178,slide);
+  const fd=new T.Mesh(new T.CircleGeometry(.00105,20),mWhite);fd.position.set(0,.0222,-.1748);slide.add(fd);
+  /* cano */
+  const bar=new T.Mesh(new T.CylinderGeometry(.0066,.0066,.004,24),mSlide2);bar.rotation.x=Math.PI/2;bar.position.set(0,0,-.1855);slide.add(bar);
+
+  /* armação */
+  const fr=new T.Group();gun.add(fr);
+  box(.0252,.012,.152,mPoly,0,-.018,-.104,fr);
+  box(.0242,.013,.034,mPoly,0,-.0185,-.008,fr);
+  for(let i=0;i<3;i++)box(.0262,.0018,.004,mDark,0,-.0245,-.158+i*.009,fr);
+  box(.002,.003,.012,mDark,-.0134,-.015,-.062,fr);
+  box(.002,.003,.012,mDark,.0134,-.015,-.062,fr);
+  const grip=new T.Group();grip.position.set(0,-.024,-.02);grip.rotation.x=-.33;fr.add(grip);
+  const gg=new T.ExtrudeGeometry(rrect(.03,.054,.011,-.008),{depth:.098,bevelEnabled:true,bevelSize:.0015,bevelThickness:.0015,bevelSegments:2,curveSegments:6});
+  gg.rotateX(Math.PI/2);grip.add(new T.Mesh(gg,mGrip));
+  const mag=new T.Group();grip.add(mag);
+  box(.022,.09,.034,mDark,0,-.05,-.01,mag);
+  box(.033,.007,.056,mPoly,0,-.1015,-.008,mag);
+  const tgG=new T.TorusGeometry(.0205,.0028,10,28,Math.PI);tgG.rotateZ(Math.PI);tgG.rotateY(Math.PI/2);
+  const tg=new T.Mesh(tgG,mPoly);tg.position.set(0,-.024,-.069);fr.add(tg);
+  box(.0055,.019,.004,mDark,0,-.034,-.067,fr,.28);
+
+  /* clarão */
+  const fc=document.createElement('canvas');fc.width=fc.height=128;const fx=fc.getContext('2d');
+  const gr=fx.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,252,235,1)');gr.addColorStop(.22,'rgba(255,214,110,.95)');gr.addColorStop(.55,'rgba(255,130,30,.5)');gr.addColorStop(1,'rgba(255,80,0,0)');
+  fx.fillStyle=gr;fx.fillRect(0,0,128,128);
+  const flash=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(fc),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));
+  flash.position.set(0,0,-.21);flash.visible=false;gun.add(flash);
+  const fl=new T.PointLight(0xffb050,0,.8);fl.position.set(0,.01,-.2);gun.add(fl);
+
+  /* mãos com luva */
+  // mão forte (direita)
+  blob(.011,-.07,.014,.024,.05,.03,mGlove,gun,-.33);
+  blob(.003,-.031,.006,.019,.013,.02,mGlove);
+  blob(.026,-.062,-.004,.007,.034,.016,mPad,gun,-.33);
+  limb(V(-.012,-.031,-.002),V(-.016,-.027,-.038),.0088,mGlove,gun,.0082);
+  limb(V(-.016,-.027,-.038),V(-.018,-.025,-.058),.0082,mGlove,gun,.0076);
+  limb(V(.017,-.032,-.028),V(.008,-.036,-.058),.0078,mGlove);
+  limb(V(.008,-.036,-.058),V(.001,-.039,-.066),.0074,mGlove);
+  // mão de apoio (esquerda)
+  blob(-.029,-.074,-.012,.019,.046,.036,mGlove,gun,-.33);
+  limb(V(-.03,-.046,.002),V(-.027,-.039,-.04),.0092,mGlove,gun,.0088);
+  limb(V(-.027,-.039,-.04),V(-.024,-.036,-.064),.0088,mGlove,gun,.008);
+  for(let i=0;i<4;i++){
+    const y=-.052-.0155*i,zf=-.054+(-.024-y)*.343,r=.0088-.0006*i;
+    const a=V(-.027,y,zf+.006),b=V(-.004,y-.001,zf-.0115),c=V(.022,y-.003,zf-.006),d=V(.031,y-.004,zf+.01);
+    limb(a,b,r,mGlove);limb(b,c,r*.96,mGlove);limb(c,d,r*.9,mGlove);
+    blob(b.x,b.y,b.z-.004,.006,.004,.003,mPad);
+  }
+  // punhos e antebraços
+  limb(V(.012,-.098,.036),V(.02,-.12,.075),.024,mPad);
+  limb(V(.02,-.118,.07),V(.1,-.27,.34),.029,mSleeve,gun,.026);
+  limb(V(-.033,-.098,.024),V(-.043,-.12,.062),.023,mPad);
+  limb(V(-.043,-.118,.058),V(-.13,-.27,.33),.028,mSleeve,gun,.025);
+
+  /* poses */
+  const HIP={p:V(.072,-.082,-.29),r:V(.03,.13,-.07)},ADS={p:V(0,-.0222,-.27),r:V(0,0,0)};
+  let aim=0,aimT=0,kick=0,slideT=9,relT=9,last=performance.now(),run=false,raf=0;
+  const RL=1.3;
+  function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  addEventListener('resize',resize);
+  function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+  function frame(now){
+    if(!run)return;raf=requestAnimationFrame(frame);
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    aim+=(aimT-aim)*Math.min(1,dt*14);
+    kick*=Math.exp(-dt*13);slideT+=dt;relT+=dt;
+    const e=ease(aim),t=now/1000;
+    rig.position.lerpVectors(HIP.p,ADS.p,e);
+    const br=(1-e*.7);
+    rig.position.x+=Math.sin(t*1.3)*.0012*br;rig.position.y+=Math.sin(t*2.1)*.0012*br;
+    rig.rotation.set(HIP.r.x*(1-e),HIP.r.y*(1-e),HIP.r.z*(1-e));
+    rig.rotation.x+=kick*.16;rig.position.z+=kick*.028;rig.position.y+=kick*.006;
+    // ferrolho
+    let so=0;if(slideT<.09)so=.026*Math.sin(Math.PI*slideT/.09);
+    // recarga
+    let mg=0;
+    if(relT<RL){const k=relT/RL;
+      const tilt=k<.2?ease(k/.2):k>.82?1-ease((k-.82)/.18):1;
+      rig.rotation.z+=tilt*.55;rig.rotation.x+=tilt*.25;rig.position.y-=tilt*.03;rig.position.x-=tilt*.02;
+      if(k>.12&&k<.62)mg=k<.37?ease((k-.12)/.25)*.14:.14-ease((k-.37)/.25)*.14;
+      if(k>.66&&k<.8)so=.026*Math.sin(Math.PI*(k-.66)/.14);
+    }
+    slide.position.z=so;mag.position.y=-mg;mag.visible=!(mg>.13);
+    if(flash.visible&&slideT>.05){flash.visible=false;fl.intensity=0}
+    R.render(sc,cam);
+  }
+  return{
+    ok:true,
+    start(){resize();if(run)return;run=true;last=performance.now();raf=requestAnimationFrame(frame)},
+    stop(){run=false;cancelAnimationFrame(raf)},
+    ads(v){aimT=v?1:0},
+    shoot(){kick=1;slideT=0;flash.visible=true;flash.scale.setScalar(.06+Math.random()*.04);flash.material.rotation=Math.random()*6.3;fl.intensity=2.5},
+    reload(){relT=0}
+  };
+})();
+
 /* ---------- tiro ---------- */
 let vT=0;
 function verdict(r){
@@ -361,7 +530,7 @@ function verdict(r){
   else v.hidden=true;
   vT=setTimeout(()=>v.hidden=true,900);
 }
-function anim(cls){const g=$('gun');g.classList.remove(cls);void g.getBoundingClientRect();g.classList.add(cls)}
+function anim(cls){if(G3D){cls==='kick'?G3D.shoot():G3D.reload();return}const g=$('gun');g.classList.remove(cls);void g.getBoundingClientRect();g.classList.add(cls)}
 function fire(){
   audio();
   if(S.screen!=='play'||reloading)return;
@@ -380,7 +549,7 @@ function reload(){
   reloading=true;audio();sReload();anim('rel');renderHud();
   setTimeout(()=>{reloading=false;S.ammo=MAG;$('gun').classList.remove('rel');renderHud()},1300);
 }
-function setAds(v){ads=v;$('play').classList.toggle('ads',ads);if(!ads)$('lock').textContent=''}
+function setAds(v){ads=v;$('play').classList.toggle('ads',ads);G3D&&G3D.ads(v);if(!ads)$('lock').textContent=''}
 
 /* ---------- modo foto ---------- */
 function drawShot(img){
@@ -437,7 +606,7 @@ function tickTime(){
 }
 function startTimer(){clearInterval(timer);timer=setInterval(()=>{if(S.screen==='play')tickTime()},250)}
 function exitFs(){try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
-function finish(){stopCam();exitFs();setAds(false);S.screen='end';clearInterval(timer);tone(880,220,.6,'triangle',.18);render();window.scrollTo(0,0)}
+function finish(){G3D&&G3D.stop();stopCam();exitFs();setAds(false);S.screen='end';clearInterval(timer);tone(880,220,.6,'triangle',.18);render();window.scrollTo(0,0)}
 
 /* ---------- eventos: configuração ---------- */
 $('plist').addEventListener('input',e=>{
@@ -471,7 +640,7 @@ $('start').addEventListener('click',()=>{
   try{const o=screen.orientation?.lock?.('landscape');o&&o.catch&&o.catch(()=>{})}catch(e){}
   S.screen='play';S.end=Date.now()+S.dur*1000;S.ammo=MAG;S.shots=0;S.hits={};reloading=false;
   $('shot').hidden=true;$('verdict').hidden=true;setAds(false);
-  render();startTimer();startCam();
+  render();startTimer();startCam();G3D&&G3D.start();
 });
 
 /* ---------- eventos: partida ---------- */
@@ -490,15 +659,16 @@ $('cam').addEventListener('change',async e=>{
 });
 $('stop').addEventListener('click',finish);
 $('again').addEventListener('click',()=>$('start').click());
-$('edit').addEventListener('click',()=>{stopCam();S.screen='setup';render();window.scrollTo(0,0)});
+$('edit').addEventListener('click',()=>{G3D&&G3D.stop();stopCam();S.screen='setup';render();window.scrollTo(0,0)});
 $('play').addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- boot ---------- */
 function boot(d){
   if(d&&d.players){S=Object.assign(S,d)}
   else{try{const p=JSON.parse(localStorage.getItem('foton-players')||'null');if(p&&p.length){S.players=p;S.sample=false;S.nextId=Math.max(...p.map(x=>x.id))+1}}catch(e){}}
-  render();if(S.screen==='play'){startTimer();startCam()}
+  render();if(S.screen==='play'){startTimer();startCam();G3D&&G3D.start()}
 }
+if(G3D)$('play').classList.add('has3d');
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>S);
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
