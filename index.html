@@ -556,8 +556,8 @@ const G3D=(()=>{
     const prep=(g,grp,W,K,U,S,P,old)=>{const h=g.scene;
       h.traverse(o=>{if(o.isMesh){o.material=gloveM;o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true}});
       poseHand(h,P);placeHand(h,V(...W),V(...K),V(...U),S);grp.add(h);old.visible=false};
-    L.load('hand_r.glb',g=>prep(g,gun,CFG.rW,CFG.rK,CFG.rU,CFG.rS,CFG.PR,rh),undefined,()=>{});
-    L.load('hand_l.glb',g=>prep(g,sup,CFG.lW,CFG.lK,CFG.lU,CFG.lS,CFG.PL,supH),undefined,()=>{});
+    L.load('hand_r.json',g=>prep(g,gun,CFG.rW,CFG.rK,CFG.rU,CFG.rS,CFG.PR,rh),undefined,()=>{});
+    L.load('hand_l.json',g=>prep(g,sup,CFG.lW,CFG.lK,CFG.lU,CFG.lS,CFG.PL,supH),undefined,()=>{});
   }
   loadHands();
   /* poses */
