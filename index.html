@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,7 +16,7 @@
 :root{color-scheme:dark;--bg:#22070f;--bg2:#3b0c1a;--bg3:#55142a;--ink:#f6efe6;--mut:#d4b3b9;--ac:#3ee6ff;--hit:#ffe14d;--red:#ff2d3f}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-body.playing{overflow:hidden;position:fixed;inset:0}
+body.playing{overflow:hidden;position:fixed;inset:0;touch-action:none}
 h1,h2,.big{font-family:"Chakra Petch",Rubik,sans-serif;line-height:1.05;margin:0}
 button,.btn{font:600 16px Rubik,sans-serif;min-height:44px;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--bg3);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
@@ -79,6 +79,11 @@ h2{font-size:28px;margin-bottom:6px}
     <input id="meName" maxlength="20" aria-label="Seu nome" placeholder="Seu nome">
     <select id="meColor" aria-label="Cor da sua roupa"></select>
   </div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+    <label class="btn" for="meCal">Calibrar minha roupa</label>
+    <span class="cal" id="meCalSt">Fotografe a sua camiseta de perto, no lugar onde vão jogar. Vale pra todos na sala.</span>
+  </div>
+  <input class="vh" type="file" id="meCal" accept="image/*" capture="environment" tabindex="-1">
   <h2 style="margin-top:22px">Jogar online</h2>
   <p class="hint">Um jogador cria a sala e passa o código. Os outros entram com o código. Com a sala, quem leva tiro perde vida.</p>
   <div class="room">
@@ -119,6 +124,8 @@ h2{font-size:28px;margin-bottom:6px}
 .hm{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;z-index:5;pointer-events:none;opacity:0}
 .hm.go{animation:hm .35s ease-out}
 @keyframes hm{0%{opacity:1;transform:scale(.7)}100%{opacity:0;transform:scale(1.25)}}
+.cchip{position:absolute;right:max(18px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 58px);z-index:8;display:flex;align-items:center;gap:6px;background:#0008;border-radius:8px;padding:3px 9px;font:500 12px Rubik,sans-serif;color:#ddd;pointer-events:none}
+.cchip i{width:10px;height:10px;border-radius:50%;background:#777}
 .lockTag{position:absolute;left:50%;top:calc(50% + 10px);transform:translateX(-50%);font:700 12px "Chakra Petch",sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5;white-space:nowrap}
 .verdict{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:6px 16px;border-radius:10px;font:700 22px "Chakra Petch",sans-serif;background:#000a;color:#fff;white-space:nowrap;z-index:6;pointer-events:none}
 .verdict.ok{color:var(--hit)}
@@ -232,6 +239,7 @@ h2{font-size:28px;margin-bottom:6px}
   <div class="dot" id="dot"></div>
   <svg class="hm" id="hm" viewBox="0 0 34 34" aria-hidden="true"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
   <div class="lockTag" id="lock"></div>
+  <div class="cchip" id="cchip"><i id="ccDot"></i><span id="ccTxt">centro: —</span></div>
   <div class="verdict" id="verdict" hidden></div>
   <div class="kill" id="killMsg" hidden></div>
 
@@ -356,10 +364,10 @@ function dominantHue(img){
   return bi*10+5;
 }
 function scan(d){
-  const T=S.players.map(p=>({p,h:p.hue!=null?p.hue:col(p.color).h,tol:p.hue!=null?12:col(p.color).t}));
+  const T=S.players.map(p=>({p,h:p.hue!=null?p.hue:col(p.color).h,tol:p.hue!=null?13:col(p.color).t,sm:p.hue!=null?.33:.45,vm:p.hue!=null?.13:.18}));
   const cnt=T.map(()=>0);let n=0;
-  for(let i=0;i<d.length;i+=4){n++;const [h,s,v]=hsv(d[i],d[i+1],d[i+2]);if(s<.55||v<.32)continue;
-    let best=-1,bd=999;T.forEach((t,j)=>{const x=hd(h,t.h);if(x<t.tol&&x<bd){bd=x;best=j}});if(best>=0)cnt[best]++}
+  for(let i=0;i<d.length;i+=4){n++;const [h,s,v]=hsv(d[i],d[i+1],d[i+2]);if(s<.33||v<.13)continue;
+    let best=-1,bd=999;T.forEach((t,j)=>{if(s<t.sm||v<t.vm)return;const x=hd(h,t.h);if(x<t.tol&&x<bd){bd=x;best=j}});if(best>=0)cnt[best]++}
   let bj=-1,bf=0;cnt.forEach((c,j)=>{const f=c/n;if(f>bf){bf=f;bj=j}});
   return {p:bj>=0?T[bj].p:null,frac:bf};
 }
@@ -392,7 +400,7 @@ function loop(t){
   loopT=requestAnimationFrame(loop);
   if(!live||S.screen!=='play'||t-lastT<100)return;lastT=t;
   const d=crop();if(!d)return;const r=scan(d);
-  const on=r.p&&r.frac>=.35;
+  const on=r.p&&r.frac>=.3;centerChip(d);
   $('dot').classList.toggle('on',!!on);G3D&&G3D.lock(!!on);
   $('lock').textContent=on&&ads?r.p.name:'';
 }
@@ -739,10 +747,15 @@ const G3D=(()=>{
   };
 })();
 
+function centerChip(d){let bins=new Array(36).fill(0),n=0,sat=0;
+  for(let i=0;i<d.length;i+=4){n++;const [h,s,v]=hsv(d[i],d[i+1],d[i+2]);if(s<.33||v<.13)continue;sat++;bins[Math.floor(h/10)%36]++}
+  if(sat<n*.2){$('ccTxt').textContent='centro: sem cor forte';$('ccDot').style.background='#777';return}
+  let bi=0;bins.forEach((c,i)=>{if(c>bins[bi])bi=i});const h=bi*10+5;let best=COLORS[0],bd=999;COLORS.forEach(c=>{const x=hd(h,c.h);if(x<bd){bd=x;best=c}});
+  $('ccTxt').textContent='centro: '+best.k;$('ccDot').style.background='hsl('+h+',80%,50%)'}
 /* ---------- tiro ---------- */
 let vT=0;
 function verdict(r,ox,oy){
-  const ok=r.p&&r.frac>=.35,v=$('verdict');
+  const ok=r.p&&r.frac>=.3,v=$('verdict');
   clearTimeout(vT);
   live&&HOLES.add(ox||0,oy||0,!!ok);
   if(ok){
@@ -882,18 +895,18 @@ const NET={peer:null,conns:{},host:false,code:'',id:null,roster:[],
   send(m){try{if(this.host){if(m.to==='host'){onNet(m);return}if(m.to&&m.to===this.id)onNet(m);else if(m.to&&this.conns[m.to])this.conns[m.to].send(m);else if(!m.to)Object.values(this.conns).forEach(c=>c.send(m))}
     else{const c=Object.values(this.conns)[0];c&&c.open&&c.send(m)}}catch(e){}}};
 function netSt(t){$('netSt').innerHTML=t}
-function meInfo(){return{id:NET.id,name:S.me.name||'Jogador',color:S.me.color,team:S.me.team}}
+function meInfo(){return{id:NET.id,name:S.me.name||'Jogador',color:S.me.color,team:S.me.team,hue:S.me.hue??null}}
 function applyRoster(list){NET.roster=list;
   const keep={};S.players.forEach(p=>keep[p.id]=p);
-  S.players=list.filter(p=>p.id!==NET.id).map(p=>({id:p.id,name:p.name,color:p.color,team:p.team,hue:keep[p.id]?keep[p.id].hue:null}));
+  S.players=list.filter(p=>p.id!==NET.id).map(p=>({id:p.id,name:p.name,color:p.color,team:p.team,hue:p.hue!=null?p.hue:(keep[p.id]?keep[p.id].hue:null)}));
   S.sample=false;if(S.screen==='setup')renderSetup();
   netSt((NET.host?'Sala <b>'+esc(NET.code)+'</b> criada. ':'Na sala <b>'+esc(NET.code)+'</b>. ')+list.length+' jogador(es): '+list.map(p=>esc(p.name)+' ('+esc(p.color)+(S.mode==='tdm'?', '+(TEAMS[p.team]||''):'')+')').join(', ')+(NET.host?'':'. Aguarde o anfitrião começar.'))}
 function hostRoster(){const l=[meInfo()].concat(Object.values(NET.conns).filter(c=>c.info).map(c=>c.info));applyRoster(l);NET.send({t:'roster',list:l,mode:S.mode})}
-function meChanged(){if(!NET.peer||!NET.id)return;if(NET.host)hostRoster();else NET.send({t:'hello',name:S.me.name,color:S.me.color,team:S.me.team})}
+function meChanged(){if(!NET.peer||!NET.id)return;if(NET.host)hostRoster();else NET.send({t:'hello',name:S.me.name,color:S.me.color,team:S.me.team,hue:S.me.hue??null})}
 function onNet(m,conn){
   if(!m||typeof m!=='object')return;
   if(NET.host&&m.to&&m.to!==NET.id&&m.to!=='host'){NET.conns[m.to]&&NET.conns[m.to].send(m);return}
-  if(m.t==='hello'&&NET.host&&conn){conn.info={id:conn.peer,name:String(m.name||'Jogador').slice(0,20),color:String(m.color||'vermelho'),team:m.team==='B'?'B':'A'};hostRoster()}
+  if(m.t==='hello'&&NET.host&&conn){conn.info={id:conn.peer,name:String(m.name||'Jogador').slice(0,20),color:String(m.color||'vermelho'),team:m.team==='B'?'B':'A',hue:Number.isFinite(+m.hue)&&m.hue!==null?+m.hue:null};hostRoster()}
   if(m.t==='roster'&&!NET.host){if(MODES[m.mode])S.mode=m.mode;applyRoster(m.list||[])}
   if(m.t==='start'&&!NET.host){if(MODES[m.mode])S.mode=m.mode;S.dur=+m.dur||MDUR;newM();beginMatch()}
   if(m.t==='death'&&NET.host)onDeath(String(m.victim||''),String(m.killer||''));
@@ -917,7 +930,7 @@ $('joinRoom').addEventListener('click',()=>{if(!netReady())return;readMe();
   try{NET.peer&&NET.peer.destroy()}catch(e){}
   NET.code=code;NET.host=false;NET.conns={};const p=new Peer();NET.peer=p;netSt('Entrando…');
   p.on('open',id=>{NET.id=id;const c=p.connect('foton-'+code,{reliable:true});NET.conns[c.peer]=c;wire(c);
-    c.on('open',()=>c.send({t:'hello',name:S.me.name,color:S.me.color,team:S.me.team}))});
+    c.on('open',()=>c.send({t:'hello',name:S.me.name,color:S.me.color,team:S.me.team,hue:S.me.hue??null}))});
   p.on('error',e=>netSt(e.type==='peer-unavailable'?'Sala não encontrada. Confira o código.':'Erro: '+esc(e.type||'desconhecido')));
 });
 
@@ -995,7 +1008,12 @@ function finish(){HOLES.clear();G3D&&G3D.stop();stopCam();exitFs();setAds(false)
 /* ---------- eventos: configuração ---------- */
 $('meName').addEventListener('input',()=>{S.me.name=$('meName').value;saveMe()});
 $('meName').addEventListener('change',meChanged);
-$('meColor').addEventListener('change',()=>{S.me.color=$('meColor').value;saveMe();meChanged()});
+$('meCal').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const img=await loadImg(f);const h=dominantHue(img);
+    if(h==null){$('meCalSt').textContent='Não achei cor forte no centro da foto. Chegue mais perto da camiseta e tente de novo.';return}
+    S.me.hue=h;let best=COLORS[0],bd=999;COLORS.forEach(c=>{const x=hd(h,c.h);if(x<bd){bd=x;best=c}});S.me.color=best.k;saveMe();renderSetup();
+    $('meCalSt').textContent='Calibrado ✓ ('+best.k+'). Os outros vão mirar exatamente nesse tom.';meChanged()}catch(err){}});
+$('meColor').addEventListener('change',()=>{S.me.color=$('meColor').value;S.me.hue=null;$('meCalSt').textContent='Cor padrão. Calibre pra mira funcionar melhor.';saveMe();meChanged()});
 $('modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||(NET.peer&&!NET.host&&NET.id))return;S.mode=b.dataset.mode;renderSetup();if(NET.host)hostRoster()});
 $('teams').addEventListener('click',e=>{const b=e.target.closest('[data-team]');if(!b)return;S.me.team=b.dataset.team;saveMe();renderSetup();meChanged()});
 $('plist').addEventListener('input',e=>{
@@ -1057,6 +1075,8 @@ $('stop').addEventListener('click',finish);
 $('again').addEventListener('click',()=>$('start').click());
 $('edit').addEventListener('click',()=>{G3D&&G3D.stop();stopCam();S.screen='setup';render();window.scrollTo(0,0)});
 $('play').addEventListener('contextmenu',e=>e.preventDefault());
+['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(S.screen==='play')e.preventDefault()},{passive:false}));
+document.addEventListener('touchmove',e=>{if(S.screen==='play'&&e.touches.length>1)e.preventDefault()},{passive:false});
 
 /* ---------- boot ---------- */
 function boot(d){
